@@ -66,7 +66,7 @@ const text = (p) => fs.readFileSync(at(p), 'utf8');
 const read = (p) => { let s = ''; const o = {}; for (const l of text(p).replace('\ufeff', '').split(/\r?\n/)) { const h = l.match(/^\[(.+)\]/); if (h) s = h[1]; else { const m = l.match(/^(\w+) = (.*)$/); if (m) o[`${s}/${m[1]}`] = m[2]; } } return o; };
 for (let i = 0; i < 100 && !(await js(`typeof info !== 'undefined' && !!info.players`)); i++) await sleep(100);
 const fits = `(()=>{const o=[],W=innerWidth,H=innerHeight,R=(e)=>e.getBoundingClientRect(),q=(s)=>document.querySelector(s);
-const m=q('#scene svg').getScreenCTM(),x=(k)=>k*m.a+m.e,f=R(q('#front'));
+const g=R(q('#scene svg')),k=Math.min(g.width/304,g.height/740),m=${linux}?{a:k,d:k,e:g.left+(g.width-304*k)/2,f:g.bottom-740*k}:q('#scene svg').getScreenCTM(),x=(k)=>k*m.a+m.e,f=R(q('#front'));
 if(x(0)<f.left-1||x(304)>f.right+1||m.f<-1||Math.abs(740*m.d+m.f-H)>1.5)o.push('scene cut off');
 for(const s of ['#sky','#who','#desk','#play','#search','#version','#win','#about','#tabs button:last-child','#undo'])for(const e of document.querySelectorAll(s)){const r=R(e);if(r.left<-1||r.top<-1||r.right>W+1||r.bottom>H+1)o.push(s+' outside');}
 for(const e of document.querySelectorAll('#desk, #presets button, #play, #tabs, #list, #about, header'))if(e.scrollWidth>e.clientWidth+1)o.push((e.id||e.className)+' too narrow');
@@ -172,7 +172,7 @@ console.log('players: checked');
 }
 
 // ---- Play, with the stand-in ----
-fs.writeFileSync(gameTxt, at('../game/game_scarlett_master.exe')); await js('reload()');
+fs.mkdirSync(path.dirname(gameTxt), { recursive: true }); fs.writeFileSync(gameTxt, at('../game/game_scarlett_master.exe')); await js('reload()');
 await js(`save({ '@vram_cap': '6144', '@skip_intro': 'on' }); writing`); await js(`for (let i = 0; i < 3; i++) document.querySelector('#play').click()`);
 await until(`document.querySelector('#word').textContent === 'Running'`, 'Running is not shown');
 if (linux) await until(`document.querySelector('#status').textContent.includes('Downloading Proton')`, 'the download is not shown');

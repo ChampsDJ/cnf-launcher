@@ -6,7 +6,8 @@
 
 An unofficial launcher for CNF 2.0: settings, console presets, players and saves in one window.
 
-[![Build and Test](https://github.com/ChampsDJ/cnf-launcher/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ChampsDJ/cnf-launcher/actions/workflows/build.yml)
+[![Windows Build and Tests](https://github.com/ChampsDJ/cnf-launcher/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/ChampsDJ/cnf-launcher/actions/workflows/windows.yml)
+[![Linux Build and Tests](https://github.com/ChampsDJ/cnf-launcher/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/ChampsDJ/cnf-launcher/actions/workflows/linux.yml)
 
 **[Download for Windows](https://github.com/ChampsDJ/cnf-launcher/releases/latest)** ·
 **[Linux Pre-Release](docs/install.md#linux)** ·

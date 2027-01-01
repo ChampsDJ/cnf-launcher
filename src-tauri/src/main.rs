@@ -1,0 +1,501 @@
+//! The CNF launcher: cnf's settings, the console presets and PLAY. Everything it keeps is in its own folder, the play folder. cnf itself
+//! always uses %LOCALAPPDATA%\cnf (on Linux the one in Proton's prefix), which is a folder link to data\ here; the launcher makes the
+//! link if it is gone.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod ini;
+mod os;
+mod players;
+mod skip;
+mod update;
+
+use ini::Change;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, SystemTime};
+use tauri::{Emitter, Manager};
+
+const GAME_EXE: &str = "game_scarlett_master.exe";
+static ROOT: OnceLock<PathBuf> = OnceLock::new();
+/// The launcher's own file, as it was at the start.
+static OWN: OnceLock<PathBuf> = OnceLock::new();
+/// How the last run ended, for the page.
+static LAST: Mutex<Option<String>> = Mutex::new(None);
+
+fn root() -> &'static Path {
+    ROOT.get().expect("root")
+}
+fn data() -> PathBuf {
+    root().join("data")
+}
+fn logs() -> PathBuf {
+    root().join("logs")
+}
+fn settings_ini() -> PathBuf {
+    data().join("settings.ini")
+}
+fn launcher_ini() -> PathBuf {
+    root().join("launcher.ini")
+}
+
+/// The game's executable: the one in cnf's game.txt, else the first one found in a folder beside this one.
+fn game() -> Option<PathBuf> {
+    let text = ini::read(&os::game_txt(&data())).unwrap_or_default();
+    let named = text.trim_start_matches('\u{feff}').lines().map(|l| l.trim().trim_matches('"')).find(|l| !l.is_empty()).map(PathBuf::from);
+    named.filter(|p| p.is_file()).or_else(|| {
+        let beside = root().parent()?;
+        std::fs::read_dir(beside).ok()?.flatten().map(|d| d.path().join(GAME_EXE)).find(|p| p.is_file())
+    })
+}
+
+fn game_problem() -> Option<String> {
+    let Some(g) = game() else { return Some(format!("Choose the game first ({GAME_EXE}).")) };
+    if !g.is_file() {
+        return Some(format!("{} is not there.", g.display()));
+    }
+    (!g.with_file_name("shaders.rpf").is_file()).then(|| "That isn't the game's executable: shaders.rpf is not next to it.".to_owned())
+}
+
+/// (section, key, value) of settings.ini, and the launcher's own options (wait_for_shaders kept its name from the first launcher).
+#[tauri::command(async)]
+fn state() -> Result<Value, String> {
+    let running = os::cnf_runs();
+    // What is wrong with the players is said, and the rest is shown all the same.
+    let mut trouble = None;
+    if !running {
+        let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        trouble = players::settle(root()).err();
+    }
+    let players = players::read(root()).map_err(|e| trouble = Some(e)).ok();
+    let settings = ini::parse(&ini::read(&settings_ini())?);
+    let own = ini::parse(&ini::read(&launcher_ini())?);
+    Ok(json!({
+        "settings": settings, "own": own, "game": game(), "problem": game_problem(), "running": running, "players": players, "trouble": trouble, "root": root(), "mfg": cfg!(windows) && mfg_file().is_file(),
+        "last": *LAST.lock().unwrap_or_else(|e| e.into_inner()), "stutter": cfg!(windows) && darner().is_file(), "version": env!("CARGO_PKG_VERSION"),
+    }))
+}
+
+#[tauri::command(async)]
+fn running() -> bool {
+    os::cnf_runs()
+}
+
+/// One after the other, as each reads the file, changes it and writes it.
+static WRITING: Mutex<()> = Mutex::new(());
+/// The game is not started while the player changes.
+static STARTING: Mutex<()> = Mutex::new(());
+
+#[tauri::command(async)]
+fn set_values(changes: Vec<Change>) -> Result<(), String> {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let (own, cnf): (Vec<Change>, Vec<Change>) = changes.into_iter().partition(|c| c.section == "@");
+    let own: Vec<Change> = own.into_iter().map(|c| Change { section: String::new(), ..c }).collect();
+    if !own.is_empty() {
+        ini::apply(&launcher_ini(), &own)?;
+    }
+    if cnf.is_empty() { Ok(()) } else { ini::apply(&settings_ini(), &cnf) }
+}
+
+/// Chooses a player. Not while the game runs, as it writes saves and settings where the next player's would be.
+#[tauri::command(async)]
+fn player_choose(id: u32) -> Result<(), String> {
+    let _start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    if os::cnf_runs() {
+        return Err("Close the game first, then change the player.".into());
+    }
+    players::choose(root(), id).map(|_| ())
+}
+
+#[tauri::command(async)]
+fn player_add(name: String) -> Result<u32, String> {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    players::add(root(), &name)
+}
+
+#[tauri::command(async)]
+fn player_rename(id: u32, name: String) -> Result<(), String> {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    players::rename(root(), id, &name).map(|_| ())
+}
+
+#[tauri::command(async)]
+fn sizes() -> Value {
+    fn size(dir: &Path) -> u64 {
+        let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
+        rd.flatten().map(|e| if e.file_type().is_ok_and(|t| t.is_dir()) { size(&e.path()) } else { e.metadata().map_or(0, |m| m.len()) }).sum()
+    }
+    json!({ "texture": size(&data().join("texture_cache")), "data": size(&data().join("zlib_cache")), "saves": size(&data().join("GameSave")) })
+}
+
+/// Lets the user choose the game's executable. None: it was cancelled.
+#[tauri::command(async)]
+fn pick_game(window: tauri::WebviewWindow) -> Result<Option<PathBuf>, String> {
+    let start = game().and_then(|g| g.parent().map(Path::to_owned)).filter(|d| d.is_dir());
+    let Some(path) = os::pick(&window, start)? else { return Ok(None) };
+    if !path.with_file_name("shaders.rpf").is_file() {
+        return Err("That isn't the game's executable: shaders.rpf is not next to it.".into());
+    }
+    ini::write(&os::game_txt(&data()), &format!("{}{}", path.display(), os::LINE))?;
+    Ok(Some(path))
+}
+
+/// Makes `link` lead to `target`. Never moves or deletes anything.
+fn ensure_link(link: &Path, target: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(target).map_err(|e| format!("{}: {e}", target.display()))?;
+    if std::fs::symlink_metadata(link).is_err() {
+        os::make_link(link, target);
+    }
+    match (std::fs::canonicalize(link), std::fs::canonicalize(target)) {
+        (Ok(a), Ok(b)) if a == b => Ok(()),
+        (Err(_), _) => Err(format!("The folder link {} could not be made or leads nowhere.", link.display())),
+        _ => Err(format!("{} is not linked to {}, so saves and caches would go to the wrong place. Move what is in it into the data folder, delete the empty folder, then press Play again.", link.display(), target.display())),
+    }
+}
+
+/// The MFG Unlocker mod. cnf loads it when it is bin\winmm.dll.
+fn mfg_file() -> PathBuf {
+    root().join("tools").join("mfg").join("MFGUnlocker.dll")
+}
+
+#[cfg(any(windows, test))]
+/// Puts a copy of `mod_file` at `place`, or takes that copy away. A file of another kind there is left alone.
+fn place_mod(mod_file: &Path, place: &Path, wanted: bool) -> Result<(), String> {
+    let Ok(ours) = std::fs::read(mod_file) else { return Ok(()) };
+    let there = std::fs::read(place).ok();
+    let done = match (&there, wanted) {
+        (None, true) if !place.exists() => std::fs::write(place, &ours),
+        (Some(t), false) if *t == ours => std::fs::remove_file(place),
+        _ => Ok(()),
+    };
+    done.map_err(|e| format!("MFG Unlocker: {}: {e}", place.display()))
+}
+
+/// The environment for cnf from the launcher's own options. (name, None): taken out if the launcher was started with it.
+fn environment(own: &[(String, String, String)]) -> Vec<(&'static str, Option<String>)> {
+    let get = |k: &str| own.iter().rev().find(|(s, key, _)| s.is_empty() && key == k).map(|(_, _, v)| v.as_str());
+    let on = |k: &str, yes: &str| (get(k) == Some("on")).then(|| yes.to_owned());
+    vec![
+        ("CNF_PIPELINE_WAIT_MS", (get("wait_for_shaders") != Some("off")).then(|| "0".to_owned())),
+        ("CNF_LOCAL_BUDGET_MIB", get("vram_cap").filter(|v| v.parse::<u32>().is_ok_and(|n| n >= 2048)).map(str::to_owned)),
+        ("CNF_NO_FRAME_GENERATION", on("no_frame_generation", "1")),
+        ("CNF_STREAMLINE_LOG", on("streamline_log", "verbose")),
+        ("CNF_NO_TEXTURE_CACHE", on("no_texture_cache", "1")),
+        ("CNF_NO_ZLIB_CACHE", on("no_data_cache", "1")),
+    ]
+}
+
+#[tauri::command(async)]
+fn play(app: tauri::AppHandle) -> Result<(), String> {
+    let _one = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    if os::cnf_runs() {
+        return Err("CNF is already running.".into());
+    }
+    let exe = root().join("bin").join("cnf.exe");
+    if !exe.is_file() {
+        return Err(format!("{} is missing.", exe.display()));
+    }
+    if let Some(p) = game_problem() {
+        return Err(p);
+    }
+    {
+        let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        players::settle(root())?;
+    }
+    let game = game().expect("checked");
+    ensure_link(&os::cnf_folder()?, &data())?;
+    std::fs::create_dir_all(logs()).map_err(|e| format!("{}: {e}", logs().display()))?;
+    let mut cmd = os::cnf(root(), &game, &logs())?;
+    let own = ini::parse(&ini::read(&launcher_ini())?);
+    let on = |k: &str| own.iter().any(|(_, key, v)| key == k && v == "on");
+    for (name, value) in environment(&own) {
+        match value {
+            Some(v) => cmd.env(name, v),
+            None => cmd.env_remove(name),
+        };
+    }
+    #[cfg(windows)]
+    place_mod(&mfg_file(), &root().join("bin").join("winmm.dll"), on("mfg_unlocker"))?;
+    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let mut child = cmd.spawn().map_err(|e| format!("cnf.exe could not be started: {e}"))?;
+    let (process, ended) = (os::finder(&child), Arc::new(AtomicBool::new(false)));
+    // (The handle stays good: `child` is let go only after the intro's thread has ended.)
+    let intro = on("skip_intro").then(|| {
+        let ended = ended.clone();
+        std::thread::spawn(move || skip::intro(process, || !ended.load(Ordering::Relaxed)))
+    });
+    std::thread::spawn(move || {
+        let w = app.get_webview_window("main");
+        if let Some(w) = &w {
+            let _ = w.emit("game", true);
+        }
+        let never = os::until_it_starts(&mut child, &logs(), |text| {
+            let _ = app.emit("note", text);
+        });
+        if never.is_none()
+            && let Some(w) = &w
+        {
+            std::thread::sleep(Duration::from_millis(900));
+            let _ = w.minimize();
+        }
+        let code = child.wait().ok().and_then(|s| s.code());
+        ended.store(true, Ordering::Relaxed);
+        if let Some(what) = intro.and_then(|t| t.join().ok()) {
+            let _ = std::fs::write(logs().join("launcher-intro.txt"), format!("{what}{}", os::LINE));
+        }
+        // (cnf can end and start itself again.)
+        while os::cnf_runs() {
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        os::tidy();
+        let text = match (never, code) {
+            (Some(why), _) => why,
+            (_, Some(0)) => "The game closed normally.".to_owned(),
+            (_, c) => format!("CNF ended with exit code {}. {}", c.unwrap_or(-1), newest_log().map_or("It left no log.".to_owned(), |n| format!("Newest log: {n}"))),
+        };
+        *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some(text);
+        if let Some(w) = &w {
+            let _ = w.emit("game", false);
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    });
+    Ok(())
+}
+
+fn newest_log() -> Option<String> {
+    let all = std::fs::read_dir(logs()).ok()?.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".log"));
+    all.max_by_key(|e| e.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH)).map(|e| e.file_name().to_string_lossy().into_owned())
+}
+
+/// Opens one of the play folder's folders.
+#[tauri::command(async)]
+fn open(what: String) -> Result<(), String> {
+    let p = match what.as_str() {
+        "root" => root().to_owned(),
+        "logs" => logs(),
+        "data" => data(),
+        "saves" => data().join("GameSave"),
+        "backups" => root().join("save-backups"),
+        "news" => return os::show(update::NEWS),
+        _ => return Err("There is no such folder.".into()),
+    };
+    if !p.is_dir() {
+        return Err(format!("{} is not there yet.", p.display()));
+    }
+    os::show(&p.to_string_lossy())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<u32> {
+    std::fs::create_dir_all(to)?;
+    let mut n = 0;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let t = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            n += copy_dir(&e.path(), &t)?;
+        } else {
+            std::fs::copy(e.path(), t)?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// The copy gets its name once it is complete, so that half of one is never taken for a backup.
+fn copy_whole(from: &Path, to: &Path) -> std::io::Result<u32> {
+    let part = to.with_file_name("unfinished");
+    if part.exists() {
+        std::fs::remove_dir_all(&part)?;
+    }
+    let n = copy_dir(from, &part)?;
+    ini::rename(&part, to)?;
+    Ok(n)
+}
+
+/// Copies data\GameSave to save-backups\<date and time>.
+#[tauri::command(async)]
+fn backup_saves() -> Result<String, String> {
+    // (The game doesn't start and the player doesn't change until the copy is complete.)
+    let _start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    let from = data().join("GameSave");
+    if !from.is_dir() {
+        return Err("There are no saves yet.".into());
+    }
+    if os::cnf_runs() {
+        return Err("Close the game first, so that no save is copied half-written.".into());
+    }
+    let name = os::stamp();
+    let who = players::read(root())?;
+    let name = if who.list.len() > 1 { format!("{name} {}", who.now()) } else { name };
+    let n = copy_whole(&from, &root().join("save-backups").join(&name)).map_err(|e| format!("The saves could not be copied: {e}"))?;
+    Ok(format!("{n} files copied to save-backups{}{name}.", std::path::MAIN_SEPARATOR))
+}
+
+/// Darner's tool for the driver's profiles, if it is there.
+fn darner() -> PathBuf {
+    root().join("tools").join("darner.exe")
+}
+
+#[tauri::command(async)]
+fn fix_stutter() -> Result<(), String> {
+    if darner().is_file() { os::fix_stutter(&darner()) } else { Err(format!("{} is missing.", darner().display())) }
+}
+
+/// The version of a newer launcher, if there is one.
+#[tauri::command(async)]
+fn update_find() -> Result<Option<String>, String> {
+    Ok(update::find()?.map(|r| r.version))
+}
+
+/// Replaces the launcher by the newest one and opens that. Not while the game runs, as the launcher waits for its end.
+#[tauri::command(async)]
+fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+    let _start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    if os::cnf_runs() {
+        return Err("Close the game first, then update.".into());
+    }
+    let exe = OWN.get().expect("own path");
+    if update::install(exe)?.is_none() {
+        return Err("This is the newest version.".into());
+    }
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    if let Err(e) = std::process::Command::new(exe).arg(UPDATED).spawn() {
+        update::back(exe);
+        return Err(format!("The new launcher could not be started, so this one stays: {e}"));
+    }
+    app.exit(0);
+    Ok(())
+}
+
+/// Given to the new launcher after an update: it waits for the old one to end.
+const UPDATED: &str = "--updated";
+
+fn main() {
+    std::panic::set_hook(Box::new(|why| os::say(&format!("The launcher had to stop.\n\n{why}"))));
+    os::prepare();
+    let exe = OWN.get_or_init(|| std::env::current_exe().expect("own path"));
+    // (CNF_LAUNCHER_ROOT: another play folder, for tests.)
+    let _ = ROOT.set(std::env::var_os("CNF_LAUNCHER_ROOT").map(PathBuf::from).unwrap_or_else(|| exe.parent().expect("own folder").to_owned()));
+    if std::env::args().any(|a| a == UPDATED) {
+        for _ in 0..50 {
+            if !os::open_already(root(), false) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    } else if os::open_already(root(), true) {
+        return;
+    }
+    tauri::Builder::default()
+        .setup(|app| {
+            let w = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+                .title("CNF Launcher")
+                .inner_size(1180.0, 740.0)
+                .min_inner_size(1020.0, 540.0)
+                .center()
+                .decorations(false)
+                .data_directory(root().join("webview"))
+                .visible(false)
+                .build()?;
+            // On a small or strongly scaled screen it fills the screen, as its usual size would reach beyond it. (48: the taskbar.)
+            if let Ok(Some(m)) = w.current_monitor() {
+                let s = m.size().to_logical::<f64>(m.scale_factor());
+                if s.width < 1180.0 || s.height - 48.0 < 740.0 {
+                    w.maximize()?;
+                }
+            }
+            w.show()?;
+            os::listen(app.handle());
+            std::thread::spawn(|| update::tidy(OWN.get().expect("own path")));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, open, backup_saves, fix_stutter, update_find, update_install])
+        .run(tauri::generate_context!())
+        .expect("the launcher could not start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn own(text: &str) -> Vec<(&'static str, Option<String>)> {
+        environment(&ini::parse(text)).into_iter().filter(|(_, v)| v.is_some()).collect()
+    }
+
+    #[test]
+    fn the_page_shows_this_version() {
+        let v = env!("CARGO_PKG_VERSION");
+        assert!(include_str!("../../src/index.html").contains(&format!("Launcher <b>v{}</b>", v.strip_suffix(".0").unwrap_or(v))));
+        assert!(include_str!("../tauri.conf.json").contains(&format!("\"version\": \"{v}\"")));
+    }
+
+    #[test]
+    fn a_backup_is_whole_or_not_there() {
+        let t = std::env::temp_dir().join(format!("cnf-launcher-backup-{}", std::process::id()));
+        std::fs::create_dir_all(t.join("saves/a")).unwrap();
+        std::fs::write(t.join("saves/a/0"), "save").unwrap();
+        std::fs::create_dir_all(t.join("backups/unfinished/old")).unwrap();
+        assert_eq!(copy_whole(&t.join("saves"), &t.join("backups/one")).unwrap(), 1);
+        assert_eq!(std::fs::read_to_string(t.join("backups/one/a/0")).unwrap(), "save");
+        assert!(!t.join("backups/one/old").exists() && !t.join("backups/unfinished").exists());
+        // A file that can't be read: no backup by that name.
+        #[cfg(windows)]
+        let held = std::os::windows::fs::OpenOptionsExt::share_mode(std::fs::OpenOptions::new().write(true), 0).open(t.join("saves/a/0")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(t.join("nowhere"), t.join("saves/a/1")).unwrap();
+        assert!(copy_whole(&t.join("saves"), &t.join("backups/two")).is_err());
+        #[cfg(windows)]
+        drop(held);
+        assert!(!t.join("backups/two").exists());
+        std::fs::remove_dir_all(&t).unwrap();
+    }
+
+    #[test]
+    fn options_become_the_environment() {
+        assert_eq!(own(""), [("CNF_PIPELINE_WAIT_MS", Some("0".into()))]);
+        assert_eq!(own("wait_for_shaders = off\nvram_cap = off"), []);
+        let all = own("wait_for_shaders = on\nvram_cap = 6144\nno_frame_generation = on\nstreamline_log = on\nno_texture_cache = on\nno_data_cache = on");
+        assert_eq!(all.len(), 6);
+        assert!(all.contains(&("CNF_LOCAL_BUDGET_MIB", Some("6144".into()))));
+        assert!(all.contains(&("CNF_STREAMLINE_LOG", Some("verbose".into()))));
+    }
+
+    #[test]
+    fn the_mod_comes_and_goes_and_others_stay() {
+        let t = std::env::temp_dir().join(format!("cnf-launcher-mod-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        let (from, to) = (t.join("mod.dll"), t.join("winmm.dll"));
+        place_mod(&from, &to, true).unwrap();
+        assert!(!to.exists());
+        std::fs::write(&from, "mod").unwrap();
+        for (wanted, there) in [(false, false), (true, true), (true, true), (false, false)] {
+            place_mod(&from, &to, wanted).unwrap();
+            assert_eq!(to.exists(), there);
+        }
+        std::fs::write(&to, "other").unwrap();
+        place_mod(&from, &to, true).unwrap();
+        place_mod(&from, &to, false).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"other");
+        std::fs::remove_dir_all(&t).unwrap();
+    }
+
+    #[test]
+    fn the_link_is_made_and_a_wrong_one_is_refused() {
+        let t = std::env::temp_dir().join(format!("cnf-launcher-test-{}", std::process::id()));
+        let (link, data) = (t.join("link"), t.join("data"));
+        std::fs::create_dir_all(&t).unwrap();
+        ensure_link(&link, &data).unwrap();
+        ensure_link(&link, &data).unwrap();
+        assert!(ensure_link(&link, &t.join("other")).is_err());
+        #[cfg(windows)]
+        std::fs::remove_dir(&link).unwrap();
+        #[cfg(unix)]
+        std::fs::remove_file(&link).unwrap();
+        std::fs::create_dir(&link).unwrap();
+        assert!(ensure_link(&link, &data).is_err());
+        std::fs::remove_dir_all(&t).unwrap();
+    }
+}

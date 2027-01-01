@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNF Launcher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="front">
+  <div id="scene" aria-hidden="true" data-tauri-drag-region></div>
+  <div id="sky" role="group" aria-label="Theme">
+    <button data-sky="day" aria-label="Day" title="Day"><svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="3.4"/><path d="M9 1.5v1.6M9 14.9v1.6M1.5 9h1.6M14.9 9h1.6M3.7 3.7l1.1 1.1M13.2 13.2l1.1 1.1M14.3 3.7l-1.1 1.1M4.8 13.2l-1.1 1.1"/></svg></button>
+    <button data-sky="night" aria-label="Night" title="Night"><svg viewBox="0 0 18 18"><path d="M14.8 11.3A6.5 6.5 0 0 1 6.7 3.2a6.5 6.5 0 1 0 8.1 8.1Z"/></svg></button>
+    <button data-sky="party" aria-label="New Year's" title="New Year's"><svg viewBox="0 0 18 18"><path d="M7.2 3.4Q7.9 8.9 12.8 10Q7.9 11.1 7.2 16.6Q6.5 11.1 1.6 10Q6.5 8.9 7.2 3.4ZM14 1.4Q14.3 3.9 16.6 4.4Q14.3 4.9 14 7.4Q13.7 4.9 11.4 4.4Q13.7 3.9 14 1.4Z" stroke-width=".8" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div id="who">
+    <button id="whonow" aria-haspopup="true" aria-expanded="false" aria-controls="whomenu" title="Player"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="5.6" r="3.3"/><path d="M2.6 16c.5-4 3-5.8 6.4-5.8s5.9 1.8 6.4 5.8z"/></svg><span></span><em></em></button>
+    <div id="whomenu" hidden></div>
+  </div>
+  <section id="desk">
+    <div class="deskline"><h2>Console Preset</h2><span id="presetnow"></span></div>
+    <div id="presets" role="group" aria-label="Console Preset"></div>
+    <button id="play"><span class="face"><i></i><svg viewBox="0 0 19 21" aria-hidden="true"><path d="M2 2.6C2 1 3.4.4 4.7 1.1l12 7.5c1.5.9 1.5 2.9 0 3.8l-12 7.5C3.4 20.6 2 20 2 18.4z"/></svg><b id="word">Play</b><i></i></span></button>
+    <p id="status" role="status"></p>
+  </section>
+</aside>
+<main>
+  <header data-tauri-drag-region>
+    <input id="search" type="search" placeholder="Search Settings" aria-label="Search Settings" spellcheck="false" autocomplete="off">
+    <label class="only"><input id="only" type="checkbox"> Changed Only <b id="count"></b></label>
+    <span class="grow" data-tauri-drag-region></span>
+    <span id="version" data-tauri-drag-region>Launcher <b>v1.0</b></span>
+    <button id="update" class="solid" hidden></button>
+    <button id="undo" class="quiet" disabled>Undo</button>
+    <div id="win">
+      <button data-win="minimize" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6.5h10"/></svg></button>
+      <button data-win="toggleMaximize" aria-label="Maximize"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1"/></svg></button>
+      <button data-win="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
+    </div>
+  </header>
+  <nav id="tabs" role="tablist" aria-label="Settings"></nav>
+  <div id="awning" aria-hidden="true"></div>
+  <p id="note" hidden>The game is running. What you change here counts from its next start. Press F11 in the game to change it now.</p>
+  <div id="list" role="tabpanel" tabindex="-1"></div>
+  <footer id="about" aria-live="off"></footer>
+</main>
+<div id="toast" role="alert" hidden></div>
+<dialog id="ask"><p></p><form method="dialog"><button value="no" class="quiet">Cancel</button><button value="yes" class="solid">Continue</button></form></dialog>
+<script src="catalog.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

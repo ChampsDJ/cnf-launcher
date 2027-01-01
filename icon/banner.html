@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>The banner of the README and the releases. Open it in a 1600 x 480 window; docs/banner.png is a picture of it.</title>
+<style>
+  body { margin: 0; width: 1600px; height: 480px; overflow: hidden; }
+  #scene { display: none; }
+  text { font-family: Bahnschrift, "Segoe UI", sans-serif; }
+</style>
+<div id="scene"></div><div id="banner"></div>
+<script src="../src/scene.js"></script>
+<script>
+const all = document.querySelector('#scene svg');
+all.querySelectorAll('.wave, .flash, .ring, .sparks, .grand, .drop').forEach((e) => e.remove());
+const fest = all.querySelector('.fest'), defs = [...all.querySelectorAll('defs')].map((d) => d.outerHTML).join('');
+const tower = fest.querySelector('.hotel').innerHTML, goldPalms = fest.querySelector('.near').innerHTML, fires = [...fest.querySelectorAll('.burst')].map((b) => b.outerHTML);
+fest.remove();
+const hotel = all.querySelector('.hotel').innerHTML, palms = all.querySelector('.near').innerHTML;
+const rays = Array.from({ length: 31 }, (_, i) => { const a = Math.PI * i / 30; return `<path d="M${800 + Math.cos(a) * 214} ${400 - Math.sin(a) * 214}L${800 + Math.cos(a) * 1000} ${400 - Math.sin(a) * 1000}" stroke="#ffd98a" stroke-width="${i % 2 ? 1 : 2.5}" opacity="${i % 2 ? .1 : .16}"/>`; }).join('');
+const stars = Array.from({ length: 60 }, (_, i) => `<circle cx="${(i * 389) % 1600}" cy="${(i * 97) % 250}" r="${i % 4 ? 1 : 1.7}" fill="#fff" opacity="${.35 + (i % 5) / 9}"/>`).join('');
+const city = Array.from({ length: 46 }, (_, i) => { const h = 34 + (i * 53) % 92; return `<rect x="${i * 35}" y="${402 - h}" width="${24 + (i * 7) % 12}" height="${h}" fill="#241b47"/>` + [0, 1, 2, 3].map((k) => (i * 3 + k * 5) % 3 ? '' : `<rect x="${i * 35 + 6 + k * 4}" y="${410 - h + k * 11}" width="2.5" height="4" fill="#ffd98a" opacity=".7"/>`).join(''); }).join('');
+const stripes = (x, way) => [0, 1, 2].map((i) => `<rect x="${way < 0 ? x - 150 + i * 22 : x}" y="${318 + i * 7}" width="${150 - i * 22}" height="2.5" fill="url(#gold)"/>`).join('');
+const neon = (d) => `<path d="${d}" stroke="#ff2f7d" stroke-width="12" filter="url(#glow)"/><path d="${d}" stroke="#ff5c98" stroke-width="7.5"/><path d="${d}" stroke="#fff4f8" stroke-width="2"/>`;
+const C = 'M31 9Q28 2 18 2Q4 2 4 18V26Q4 42 18 42Q28 42 31 35', N = 'M5 43V2L31 42V1', F = 'M6 43V2H31M6 21H25';
+document.getElementById('banner').innerHTML = `<svg width="1600" height="480" viewBox="0 0 1600 480">${defs}<defs>
+  <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1236"/><stop offset=".5" stop-color="#47306f"/><stop offset=".85" stop-color="#e0677f"/></linearGradient>
+  <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdf7e"/><stop offset=".55" stop-color="#ff8f6b"/><stop offset="1" stop-color="#f0437f"/></linearGradient>
+  <radialGradient id="dark"><stop offset="0" stop-color="#150f33" stop-opacity=".5"/><stop offset="1" stop-color="#150f33" stop-opacity="0"/></radialGradient>
+  <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+  <rect width="1600" height="480" fill="url(#dusk)"/>${stars}${rays}
+  <g transform="translate(330 -52)">${fires[0]}</g><g transform="translate(955 -30)">${fires[1]}</g><g transform="translate(190 -140)">${fires[2]}</g>
+  <circle cx="800" cy="400" r="206" fill="url(#sun)"/>${[300, 326, 350, 372].map((y, i) => `<rect x="580" y="${y}" width="440" height="${4 + i * 2.5}" fill="#a94a7c" opacity=".75"/>`).join('')}
+  ${city}<rect y="400" width="1600" height="80" fill="#151238"/><rect y="400" width="1600" height="2" fill="#ff9db4" opacity=".8"/>
+  ${Array.from({ length: 9 }, (_, i) => `<rect x="${640 + i * 9}" y="${410 + i * 7}" width="${320 - i * 18}" height="2" fill="#ffb37a" opacity="${.6 - i * .05}"/>`).join('')}
+  <g transform="translate(70 12) scale(.9)"><g>${hotel}</g>${palms}</g>
+  <g transform="translate(1256 12) scale(.9)"><g>${tower}</g>${goldPalms}</g>
+  <ellipse cx="800" cy="110" rx="430" ry="150" fill="url(#dark)"/>
+  <g fill="none" stroke-linejoin="bevel">${[C, N, F].map((d, i) => `<g transform="translate(${598 + i * 145} 36) scale(3.3)">${neon(d)}</g>`).join('')}</g>
+  <text x="808" y="276" text-anchor="middle" font-size="74" font-weight="700" letter-spacing="17" fill="url(#gold)" stroke="#1a1236" stroke-width="7" paint-order="stroke">LAUNCHER</text>
+  ${stripes(574, 1)}${stripes(1026, -1)}<path d="M800 313l13 13-13 13-13-13z" fill="url(#gold)"/>
+  <text x="800" y="372" text-anchor="middle" font-size="27" font-weight="600" letter-spacing="2.5" fill="#fff4e2" stroke="#1a1236" stroke-width="6" paint-order="stroke">Every Setting. Every Player. One Launcher.</text>
+</svg>`;
+</script>

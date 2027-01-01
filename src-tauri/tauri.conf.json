@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CNF Launcher",
+  "version": "1.0.0",
+  "identifier": "local.cnf.launcher",
+  "build": { "frontendDist": "../src" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" }
+  },
+  "bundle": { "active": false, "publisher": "ChampsDJ", "copyright": "GPL-3.0-or-later", "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

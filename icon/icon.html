@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><body><script>
+// Draws the launcher's icon: the hotel's tower with its sign, in front of the setting sun. make-icon.py turns it into icon.ico.
+const svg = (small) => {
+  const C = 'M31 9Q28 2 18 2Q4 2 4 18V26Q4 42 18 42Q28 42 31 35', N = 'M5 43V2L31 42V1', F = 'M6 43V2H31M6 21H25';
+  const r = (x, y, w, h, f, q = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" fill="${f}"/>`;
+  const letters = [C, N, F].map((d, i) => `<g transform="translate(98 ${86 + i * 56}) scale(1.67 1.06)" fill="none" stroke-linejoin="bevel"><path d="${d}" stroke="#d4316b" stroke-width="10"/></g>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e9fb5"/><stop offset=".55" stop-color="#8fdccf"/><stop offset="1" stop-color="#ffd9a8"/></linearGradient><clipPath id="t"><rect x="6" y="6" width="244" height="244" rx="54"/></clipPath></defs>
+  <g clip-path="url(#t)">${r(0, 0, 256, 256, 'url(#s)')}<circle cx="128" cy="128" r="104" fill="#ffc94d"/>
+  ${small ? r(60, 84, 136, 180, '#fff6ee') + r(84, 46, 88, 44, '#fff6ee') + r(112, 18, 32, 34, '#d4316b') + r(104, 92, 48, 170, '#d4316b', 10)
+    : r(6, 196, 244, 60, '#fff6ee') + r(0, 196, 256, 12, '#ef6a92') + r(0, 226, 256, 12, '#ef6a92') + r(66, 62, 124, 200, '#f3dccf') + r(76, 50, 104, 210, '#fff6ee') + r(76, 70, 8, 190, '#86d1c1') + r(172, 70, 8, 190, '#86d1c1') + r(92, 32, 72, 26, '#86d1c1', 4) + r(124, 8, 8, 28, '#d4316b') + letters}</g></svg>`;
+};
+(async () => {
+  const out = {};
+  for (const n of [64, 16, 20, 24, 32, 40, 48, 128, 256]) {
+    const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg(n < 40)); await i.decode();
+    const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, n, n);
+    out[n] = c.toDataURL('image/png').split(',')[1];
+  }
+  document.body.innerHTML = '<pre>' + JSON.stringify(Object.entries(out)) + '</pre>';
+})();
+</script>

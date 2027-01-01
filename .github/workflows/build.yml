@@ -1,0 +1,181 @@
+name: Build and Test
+
+# A tag makes a release once everything for its system has passed: v1.0 for Windows, linux-v1.0 for Linux.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*', 'linux-v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows Build
+    if: ${{ !startsWith(github.ref, 'refs/tags/linux-v') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cnf-launcher-windows
+          path: src-tauri/target/release/cnf-launcher.exe
+          if-no-files-found: error
+
+  windows-code:
+    name: Windows Code Tests
+    if: ${{ !startsWith(github.ref, 'refs/tags/linux-v') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+  windows-window:
+    name: Windows Window Tests
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: cnf-launcher-windows
+      # (WebView2 takes no arguments from the environment in an administrator's programs, which is what these machines run.)
+      - name: Let the test reach the launcher's page
+        run: |
+          $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $k -Force | Out-Null
+          Set-ItemProperty $k 'cnf-launcher.exe' '--remote-debugging-port=9377'
+      - name: Drive the real launcher
+        run: node tests/run.mjs cnf-launcher.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-windows
+          path: tests/out
+
+  # On the older Ubuntu, so that it runs on older systems too.
+  linux:
+    name: Linux Build and Code Tests
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-dev
+      - run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+      - run: tar -czf cnf-launcher-linux-x64.tar.gz -C src-tauri/target/release cnf-launcher
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cnf-launcher-linux
+          path: cnf-launcher-linux-x64.tar.gz
+          if-no-files-found: error
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+  linux-window:
+    name: Linux Window Tests
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb openbox fonts-noto-core
+      - uses: actions/download-artifact@v8
+        with:
+          name: cnf-launcher-linux
+      - run: tar -xzf cnf-launcher-linux-x64.tar.gz
+      - name: Drive the real launcher
+        run: xvfb-run -a -s '-screen 0 3600x1600x24' bash -c 'openbox & sleep 1; dbus-run-session node tests/run.mjs cnf-launcher'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-linux
+          path: tests/out
+
+  linux-proton:
+    name: Linux Test With the Real Proton
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb openbox mingw-w64
+          rustup target add x86_64-pc-windows-gnu
+          rustc tests/stand-in.rs --target x86_64-pc-windows-gnu -o stand-in.exe
+      - uses: actions/download-artifact@v8
+        with:
+          name: cnf-launcher-linux
+      - run: tar -xzf cnf-launcher-linux-x64.tar.gz
+      - name: Drive the real launcher, with GE-Proton
+        run: xvfb-run -a -s '-screen 0 3600x1600x24' bash -c 'openbox & sleep 1; dbus-run-session node tests/run.mjs cnf-launcher stand-in.exe'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-proton
+          path: tests/out
+
+  windows-release:
+    name: Windows Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, windows-code, windows-window]
+    runs-on: ubuntu-latest
+    permissions: &may
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: cnf-launcher-windows
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: cnf-launcher.exe
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            cat docs/release-notes.md
+            printf '\nSHA-256: `%s`\n' "$(sha256sum cnf-launcher.exe | cut -d' ' -f1)"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" cnf-launcher.exe --verify-tag --latest --title "CNF Launcher ${GITHUB_REF_NAME#v} for Windows" --notes-file "$RUNNER_TEMP/notes.md"
+
+  linux-release:
+    name: Linux Pre-Release
+    if: startsWith(github.ref, 'refs/tags/linux-v')
+    needs: [linux, linux-window, linux-proton]
+    runs-on: ubuntu-latest
+    permissions: *may
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: cnf-launcher-linux
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: cnf-launcher-linux-x64.tar.gz
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            cat docs/release-notes-linux.md
+            printf '\nSHA-256: `%s`\n' "$(sha256sum cnf-launcher-linux-x64.tar.gz | cut -d' ' -f1)"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" cnf-launcher-linux-x64.tar.gz --verify-tag --prerelease --latest=false --title "CNF Launcher ${GITHUB_REF_NAME#linux-v} for Linux (Pre-Release)" --notes-file "$RUNNER_TEMP/notes.md"

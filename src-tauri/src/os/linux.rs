@@ -54,10 +54,11 @@ fn last(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-/// Whether this is cnf.exe itself.
+/// Whether this is cnf.exe itself. (Wine's own name may come first; the first Windows program after it is the one it runs, which can
+/// be Proton's steam.exe with cnf.exe as its argument.)
 fn is_cnf(name: &str, args: &[String]) -> bool {
-    let cnf = |a: &String| last(a).eq_ignore_ascii_case("cnf.exe");
-    name.eq_ignore_ascii_case("cnf.exe") || args.first().is_some_and(cnf) || args.first().is_some_and(|a| last(a).starts_with("wine")) && args.iter().take(3).any(cnf)
+    let wine = args.iter().take_while(|a| last(a).starts_with("wine")).count();
+    name.eq_ignore_ascii_case("cnf.exe") || args.get(wine).is_some_and(|a| last(a).eq_ignore_ascii_case("cnf.exe"))
 }
 
 /// Whether this is cnf.exe, or what starts it: proton.sh, Proton, or Proton's steam.exe.
@@ -113,7 +114,7 @@ pub fn until_it_starts(child: &mut Child, logs: &Path, tell: impl Fn(&str)) -> O
     loop {
         let ended = !matches!(child.try_wait(), Ok(None));
         let said = String::from_utf8_lossy(&std::fs::read(logs.join(SAID)).unwrap_or_default()).into_owned();
-        if said.lines().any(|l| l.starts_with("Running ")) {
+        if said.split(['\r', '\n']).any(|l| l.starts_with("Running ")) {
             return None;
         }
         if ended {
@@ -254,7 +255,7 @@ pub fn finder(_: &Child) -> impl Fn() -> Option<Process> + Send + use<> {
         if found.get().is_none() {
             found.set(programs().find(|(_, name, args)| is_cnf(name, args)).map(|p| p.0));
         }
-        found.get().map(Process)
+        found.get().filter(|id| std::fs::File::open(format!("/proc/{id}/mem")).is_ok()).map(Process)
     }
 }
 
@@ -297,6 +298,7 @@ mod tests {
         assert!(is_cnf("cnf.exe", &args("anything")));
         assert!(is_cnf("main", &args(r"Z:\play\bin\cnf.exe Z:\game\game.exe")));
         assert!(is_cnf("main", &args(r"/p/wine64-preloader /p/wine64 cnf.exe")));
+        assert!(!is_cnf("wine64", &args(r"/p/wine64 c:\windows\system32\steam.exe cnf.exe Z:\g.exe")));
         for line in [r"bash /play/proton.sh cnf.exe Z:\g.exe", r"python3 /p/proton run cnf.exe Z:\g.exe", r"c:\windows\system32\steam.exe cnf.exe Z:\g.exe"] {
             assert!(!is_cnf("x", &args(line)) && is_cnf_or_its_start("x", &args(line)), "{line}");
         }

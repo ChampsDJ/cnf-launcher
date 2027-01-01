@@ -44,11 +44,13 @@ fn relative(next: usize, to: usize) -> [u8; 4] {
 pub fn intro<M: Memory>(process: impl Fn() -> Option<M>, alive: impl Fn() -> bool) -> &'static str {
     let since = Instant::now();
     let piece = piece();
+    let mut found = false;
     while alive() && since.elapsed() < Duration::from_secs(180) {
         let Some(p) = process() else {
             std::thread::sleep(Duration::from_millis(150));
             continue;
         };
+        found = true;
         let there = |(at, want): (usize, &[u8])| p.read(LIBRARY + at, want.len()).is_some_and(|b| b == want);
         if p.code(LIBRARY + OPEN.0) && p.code(LIBRARY + ROOM) {
             if !there(OPEN) || !there(OPEN_WITH) || p.read(LIBRARY + ROOM, piece.len()).is_none_or(|b| b.iter().any(|&b| b != 0)) {
@@ -59,7 +61,7 @@ pub fn intro<M: Memory>(process: impl Fn() -> Option<M>, alive: impl Fn() -> boo
         }
         std::thread::sleep(Duration::from_millis(15));
     }
-    "the video library did not appear"
+    if found { "the video library did not appear" } else { "cnf.exe was not found, or its memory can't be read" }
 }
 
 #[cfg(test)]

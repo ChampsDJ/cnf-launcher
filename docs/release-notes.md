@@ -45,6 +45,6 @@ Running the real game isn't part of GitHub's tests, because its files can't be s
 
 > **Bring Your Own Game Files.** CNF and the game aren't included. You need your own game files, from a copy of the game that you own.
 
-This download is for Windows x64. Linux has its own [pre-release](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/install.md#linux). The file isn't signed, so Windows may warn about it. You can [check that it came from here](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/faq.md#is-my-download-the-real-one).
+This download is for Windows x64. Linux has its own [release](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/install.md#linux). The file isn't signed, so Windows may warn about it. You can [check that it came from here](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/faq.md#is-my-download-the-real-one).
 
 This is my own personal project. It isn't an official part of CNF, and it isn't affiliated with the CNF developer, or with the game's developer or publisher.

@@ -36,14 +36,13 @@
 
 ## Linux
 
-The Linux launcher is a **pre-release**. GitHub tests it with the same Proton version CNF uses, but it hasn't been tried with
-the real game yet.
+The Linux launcher has its own release and its own updates. GitHub tests it with the same Proton version CNF uses.
 
 1. Install WebKitGTK 4.1 if you don't have it:
    - **Ubuntu, Debian, Mint:** `sudo apt install libwebkit2gtk-4.1-0`
    - **Fedora:** `sudo dnf install webkit2gtk4.1`
    - **Arch:** `sudo pacman -S webkit2gtk-4.1`
-2. Get `cnf-launcher-linux-x64.tar.gz` from the newest Linux pre-release on the
+2. Get `cnf-launcher-linux-x64.tar.gz` from the newest Linux release on the
    [Releases page](https://github.com/ChampsDJ/cnf-launcher/releases), and extract it into your CNF folder, next to
    `proton.sh`.
 3. Run `./cnf-launcher` from that folder. Pick the game if it asks, then press **Play**.

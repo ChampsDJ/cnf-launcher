@@ -2,12 +2,10 @@
 
 **[Linux Install](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/install.md#linux)** · **[Quick Start](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/quick-start.md)** · **[Troubleshooting](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/troubleshooting.md)** · **[FAQ](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/faq.md)**
 
-> **This Is a Pre-Release.** It hasn't been tried with the real game on Linux yet. Back up your saves first.
-
 The same launcher as on Windows, for Linux x64. It starts CNF with CNF's own `proton.sh`, keeps saves and settings in your CNF
 folder, and only looks for Linux updates.
 
-## Tested So Far
+## How It Was Tested
 
 - **848 checks in the real window,** the same as on Windows, on Ubuntu 24.04
 - **29 checks under the real GE-Proton,** the same version CNF uses, with a stand-in for CNF: Play, saves, the folder link,

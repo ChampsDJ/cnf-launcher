@@ -1,6 +1,6 @@
 name: Linux
 
-# A tag such as linux-v1.0 makes a Linux pre-release, once everything here has passed.
+# A tag such as linux-v1.0 makes a Linux release, once everything here has passed.
 on:
   push:
     branches: ['**']
@@ -79,7 +79,7 @@ jobs:
           path: tests/out
 
   linux-release:
-    name: Linux Pre-Release
+    name: Linux Release
     if: startsWith(github.ref, 'refs/tags/linux-v')
     needs: [linux, linux-window, linux-proton]
     runs-on: ubuntu-latest
@@ -103,4 +103,4 @@ jobs:
             cat docs/release-notes-linux.md
             printf '\nSHA-256: `%s`\n' "$(sha256sum cnf-launcher-linux-x64.tar.gz | cut -d' ' -f1)"
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" cnf-launcher-linux-x64.tar.gz --verify-tag --prerelease --latest=false --title "CNF Launcher ${GITHUB_REF_NAME#linux-v} for Linux (Pre-Release)" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" cnf-launcher-linux-x64.tar.gz --verify-tag --latest=false --title "CNF Launcher ${GITHUB_REF_NAME#linux-v} for Linux" --notes-file "$RUNNER_TEMP/notes.md"

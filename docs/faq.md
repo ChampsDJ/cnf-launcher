@@ -43,7 +43,7 @@ for Launcher Updates**. There's no account and no tracking.
 
 #### Does It Run on Linux?
 
-**Yes, as a pre-release.** It has its own download and its own updates. See
+**Yes.** It has its own download and its own updates. See
 [Linux](install.md#linux).
 
 ---

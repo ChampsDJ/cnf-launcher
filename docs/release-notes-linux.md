@@ -9,8 +9,10 @@ folder, and only looks for Linux updates.
 
 ## Tested So Far
 
-- The same window tests as on Windows, on Ubuntu 24.04
-- Play, saves, the folder link and Skip Intro Video with a stand-in for CNF, under the same GE-Proton version CNF uses
+- **848 checks in the real window,** the same as on Windows, on Ubuntu 24.04
+- **29 checks under the real GE-Proton,** the same version CNF uses, with a stand-in for CNF: Play, saves, the folder link,
+  a second start, Skip Intro Video and an update
+- **18 code tests**
 
 ## Get Started
 

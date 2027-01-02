@@ -51,28 +51,14 @@ Windows only. Turn on **Controls > Keyboard and Mouse**, then press **Play**.
 
 ![The Controls tab, waiting for a new key](launcher-keys.png)
 
-## Mods
+## Mods and Multiplayer
 
-Windows only, and for story mode.
+Windows only. Full steps are in [Mods and Multiplayer](mods.md).
 
-1. Open the **Mods** tab and click **Install** next to Kerosene. Your saves are backed up first.
-2. Press **Play**. In the game, <kbd>F7</kbd> opens its menu, or <kbd>RB</kbd>+<kbd>Left</kbd> (R1+Left) on a controller.
-
-Other mods that end in `.asi` go in the mods folder. Each one gets its own switch. To play without any, turn off **Load Mods**.
-
-### Online Co-Op With Menyoo
-
-[Menyoo](https://github.com/joeplenty/menyoo-dx12) lets people play together, each on their own PC with their own game files and CNF.
-It isn't split screen.
-
-**Menyoo only works while Kerosene is installed and Load Mods is on.**
-
-1. Install Kerosene first, then click **Install** next to Menyoo. Every player does this, with the same version of Menyoo.
-2. In the game, <kbd>F12</kbd> opens Menyoo's menu, or <kbd>RB</kbd>+<kbd>Down</kbd> (R1+Down) on a controller. Open **Online**.
-3. Windows asks whether CNF may use your network. Playing together needs that. Allow it on private networks only.
-4. One player hosts. The others join from **Public & LAN Lobbies** in the same home, or with the host's code.
-
-Removing Kerosene turns Menyoo off. Menyoo's own page says it still has rough edges, so back up your saves now and then.
+- **[Kerosene](mods.md#kerosene):** a menu for story mode. Click **Install** in the **Mods** tab, press **Play**, and press
+  <kbd>F7</kbd> in the game.
+- **[Menyoo](mods.md#multiplayer):** play together, each on your own PC. It only works with Kerosene. <kbd>F12</kbd> opens it.
+- **[Other Mods](mods.md#other-mods):** `.asi` files go in the mods folder. To play without any, turn off **Load Mods**.
 
 ## Shaders
 

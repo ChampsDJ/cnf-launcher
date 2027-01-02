@@ -31,9 +31,7 @@
 - **The Start Screen Isn't Skipped:** click the game's window. The button is only pressed while the game is in front.
 - **A Virus Scanner Blocks kerosene.gg:** that's Kerosene's own website, where it gets its list of known bad files. Kerosene works
   without it.
-- **Menyoo Doesn't Open:** it needs Kerosene installed, **Load Mods** on and its own switch on. <kbd>F12</kbd> opens it.
-- **Friends Can't Join in Menyoo:** everyone should have the same version of Menyoo. In Windows' firewall settings, CNF has to be allowed
-  on private networks. Your home network has to be set to private too.
+- **Menyoo Doesn't Open, or Friends Can't Join:** see [If It Doesn't Work](mods.md#if-it-doesnt-work).
 - **The Game Crashes With Mods:** turn off **Mods > Load Mods**. If it runs then, turn the mods off one at a time.
 - **No Sound After Plugging in a Controller:** Windows may have switched to the controller. Pick your speakers again in
   Windows' sound settings.

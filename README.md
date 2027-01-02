@@ -12,6 +12,7 @@ An unofficial launcher for CNF 2.0: settings, console presets, players and saves
 **[Download for Windows and Linux](https://github.com/ChampsDJ/cnf-launcher/releases/latest)** ·
 **[Quick Start](docs/quick-start.md)** ·
 **[Install](docs/install.md)** ·
+**[Mods and Multiplayer](docs/mods.md)** ·
 **[Troubleshooting](docs/troubleshooting.md)** ·
 **[FAQ](docs/faq.md)** ·
 **[Changelog](docs/changelog.md)** ·
@@ -35,7 +36,8 @@ CNF (`cnf.exe`) isn't included here or in any release. Get the official build fr
 - **Keyboard and Mouse:** play without a controller, rebind any key with a click, and switch to a controller whenever you like.
   Windows only.
 - **Mods:** install, update or remove Kerosene with one click, and turn other `.asi` mods on or off. Windows only.
-- **Online Co-Op:** install Menyoo, which needs Kerosene, and play together, each on your own PC. Windows only.
+- **Multiplayer:** install Menyoo, which needs Kerosene, and [play together](docs/mods.md#multiplayer), each on your own PC.
+  Windows only.
 - **Console Presets:** Series S, Series X and PS5 Pro.
 - **Players:** everyone has their own saves and settings on the same PC.
 - **Saves:** back them up with one click.
@@ -58,6 +60,7 @@ CNF (`cnf.exe`) isn't included here or in any release. Get the official build fr
 | --- | --- |
 | [Quick Start](docs/quick-start.md) | A tour of the launcher, from first Play to players and backups |
 | [Install and Update](docs/install.md) | What you need, setting it up, updating, and where files go |
+| [Mods and Multiplayer](docs/mods.md) | Setting up Kerosene and Menyoo, and playing together |
 | [Troubleshooting](docs/troubleshooting.md) | Fixes for messages, stutter, sound and controllers |
 | [FAQ](docs/faq.md) | Short answers about saves, safety and the launcher |
 | [Changelog](docs/changelog.md) | What changed in each version |

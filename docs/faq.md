@@ -4,7 +4,7 @@
 
 | Topic | Questions |
 | --- | --- |
-| **[The Launcher](#the-launcher)** | [Official?](#is-it-official) · [Safe Download?](#is-my-download-the-real-one) · [Updates?](#how-do-i-update-it) · [Online?](#does-it-go-online) · [Linux?](#does-it-run-on-linux) |
+| **[The Launcher](#the-launcher)** | [Official?](#is-it-official) · [Safe Download?](#is-my-download-the-real-one) · [Updates?](#how-do-i-update-it) · [Online?](#does-it-go-online) · [Multiplayer?](#can-we-play-together) · [Linux?](#does-it-run-on-linux) |
 | **[CNF and the Game](#cnf-and-the-game)** | [Where's CNF?](#where-do-i-get-cnf) · [Safe?](#is-cnf-safe) · [Changed Files?](#does-the-launcher-change-my-files) · [Mods?](#are-mods-safe) |
 | **[Saves and Players](#saves-and-players)** | [Older Saves?](#can-i-bring-over-older-saves) · [What's Shared?](#what-do-players-share) |
 | **[Performance and Hardware](#performance-and-hardware)** | [Slower?](#does-it-slow-the-game-down) · [Upscalers?](#which-upscaler-will-i-get) · [Controllers?](#which-controllers-work) · [Keyboard?](#can-i-play-with-a-keyboard-and-mouse) · [Disk Space?](#how-much-space-does-it-use) |
@@ -50,7 +50,7 @@ connect directly can see each other's internet address.
 #### Can We Play Together?
 
 **Yes, with Menyoo, on Windows.** Each player needs their own PC, game files and CNF, and Menyoo needs Kerosene. See
-[Online Co-Op With Menyoo](quick-start.md#online-co-op-with-menyoo).
+[Multiplayer](mods.md#multiplayer).
 
 #### Does It Run on Linux?
 
@@ -81,7 +81,8 @@ before you run it.
 #### Are Mods Safe?
 
 **Only use mods you trust.** A mod can do anything a program can. The launcher downloads Kerosene and Menyoo from their own GitHub
-pages and checks the files, but it doesn't check other mods. Your saves are backed up before either is installed. Use mods in story mode only.
+pages and checks the files, but it doesn't check other mods. Your saves are backed up before either is installed. See [Mods and
+Multiplayer](mods.md).
 
 ---
 

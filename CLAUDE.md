@@ -131,7 +131,10 @@ Build and test it locally first. Don't release it until the owner has tried it.
 
 - Browsing and installing other mods from the Mods tab
 - Gyro aiming, controller button remapping, the touchpad and the light bar. Darner and vodka have them, and both are GPL version 3
-- Multiplayer: Darner's is the co-op of [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) (MIT). That mod looks for the game where
-  CNF puts it, and is made for the same game build, so it may load in CNF as it is. Not tried yet. It hooks the game's code, which CNF
-  partly replaces with its own.
+- Multiplayer: the co-op of [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) (MIT; Darner's is a copy of it). Version 4.3.2 was
+  tried on Windows, unchanged: `dxgi.dll` from its `Menyoo-Online` zip, put in `mods\` as `Menyoo.asi`, is loaded by ViceHook next to
+  Kerosene and TrueKeys. Its menu, a session and its own pretend player work. Two PCs and Linux are not tried yet. To know:
+  - Its key is F7, like Kerosene's, and F8 is Kerosene's too. F12 is free. Set `open_key = 123` in `mods\menyooStuff\menyooConfig.ini`
+    while the game is closed. `menuPosX` moves its menu, which otherwise lies under Kerosene's
+  - Opening its Online page makes Windows Firewall ask about `cnf.exe`. Only the player may answer that
 - No Mac version is planned

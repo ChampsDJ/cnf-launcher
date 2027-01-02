@@ -238,7 +238,7 @@ if (!real) {
   check((await js(`call('open', { what: 'photos' }).then(() => '', (e) => e)`)).includes('no photos yet'), 'a folder without photos is opened');
   fs.writeFileSync(at('data/GameSave/one/save'), 'new'); fs.mkdirSync(at('data/GameSave/later')); fs.writeFileSync(at('data/GameSave/later/save'), 'later'); fs.mkdirSync(at('save-backups/2027-01-01 before players'), { recursive: true });
   for (let i = 1; i <= 9; i++) fs.cpSync(at('save-backups', b[0]), at(`save-backups/automatic/2020-01-0${i} 10.00.00 Somebody Else 99`), { recursive: true });
-  const all = `document.querySelectorAll('#copies .row').length === 11`, open = async () => { await js(`go('game')`); await button('Restore'); await until(all, 'the backups are not listed'); };
+  const all = `document.querySelector('#backups').open && document.querySelectorAll('#copies .row').length === 11`, open = async () => { await js(`go('game')`); await button('Restore'); await until(all, 'the backups are not listed'); };
   for (const sky of ['day', 'night', 'party']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) {
     await js(`document.querySelector('[data-sky=${sky}]').click()`); await size(w, h); await open(); await sleep(350);
     const r = await js(`(()=>{const d=document.querySelector('#backups').getBoundingClientRect(),c=document.querySelector('#backups form button').getBoundingClientRect(),n=document.querySelector('#copies'),o=[];if(d.top<0||d.left<0||d.right>innerWidth||d.bottom>innerHeight)o.push('outside');if(c.bottom>d.bottom||c.height<20)o.push('no Close button');if(n.scrollWidth>n.clientWidth+1)o.push('too narrow');for(const e of n.querySelectorAll('.row'))for(const x of e.querySelectorAll('*'))if(x.getBoundingClientRect().right>e.getBoundingClientRect().right+1)o.push('sticks out');return o.join('; ')})()`);
@@ -305,7 +305,10 @@ if (!real) {
     const point = (row) => js(`(()=>{const b=document.querySelector('.bind[data-row=${row}]');b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
     const mouse = async ([x, y], button = 'left') => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x, y, button, clickCount: 1 }); };
     const press = async (key, code, vk, location = 0) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, location }); };
-    const hear = async (row) => { await mouse(await point(row)); check(await shown(row) === 'Press a Key', `${row} does not listen`); };
+    const hear = async (row) => {
+      const at = await point(row); await mouse(at); if (await shown(row) === 'Press a Key') return check(true);
+      check(false, `${row} does not listen: ${await js(`(()=>{const e=document.elementFromPoint(${at}),b=document.querySelector('.bind[data-row=${row}]').getBoundingClientRect();return JSON.stringify({at:[${at}],now:[b.left+b.width/2,b.top+b.height/2],there:e&&e.outerHTML.slice(0,160),dialog:document.querySelector('dialog[open]')?.id,seen:document.visibilityState,focus:document.hasFocus(),size:[innerWidth,innerHeight]})})()`)}`);
+    };
     const has = (row, name) => until(`document.querySelector('.bind[data-row=${row}]').textContent === '${name}'`, `${row} is not on ${name}`);
     await hear('reload'); await sleep(350); await shot('keys-listening'); await press('t', 'KeyT', 84); await has('reload', 'T');
     check(/^T = RELOAD/m.test(keysFile()) && /^R = DETONATE/m.test(keysFile()) && keysFile().split('\n').length === usual.split('\n').length, 'the two keys did not trade places in the file');

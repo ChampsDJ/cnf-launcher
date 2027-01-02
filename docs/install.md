@@ -82,7 +82,7 @@ CNF-play\
   keyboard\       your keys and mouse speeds
   mods\           Kerosene and other mods
   players\        the other players' saves and settings
-  save-backups\   copies made by Back Up
+  save-backups\   save backups, yours and the automatic ones
   logs\           one for each run
 ```
 

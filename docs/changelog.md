@@ -2,6 +2,15 @@
 
 [Home](../README.md) · [All Releases](https://github.com/ChampsDJ/cnf-launcher/releases)
 
+## Next Version
+
+**New on Windows and Linux**
+
+- **Restore** puts a save backup back, and backs up your current saves first
+- **Back Up Saves Before Playing** keeps the newest 10 automatic backups of each player
+- **Play Time** for each player on the **Game** tab
+- **Photos** opens the photos you saved on the phone in the game
+
 ## 1.1 (January 1, 2027)
 
 **New on Windows and Linux**

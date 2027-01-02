@@ -33,6 +33,7 @@ on a temporary folder, with a stand-in for CNF, and checks that:
 - an update replaces the launcher, and a wrong download is refused
 - keys can be changed, and Kerosene can be installed, updated and removed
 - release notes are shown as text only
+- a backup comes back whole, and what was there before is kept
 - Play, backups and the "already running" checks work, and animation stops during the game
 
 Close CNF and the launcher before you run it.
@@ -49,7 +50,9 @@ video library. Keyboard and Mouse, Mods and Screen are tried by hand in the real
 | File or Folder | What It Does |
 | --- | --- |
 | `src/` | The window: page, styles, scenes, settings list |
-| `src-tauri/src/main.rs` | Starting CNF, folders, backups |
+| `src-tauri/src/main.rs` | Starting CNF and opening folders |
+| `src-tauri/src/saves.rs` | Save backups, and putting one back |
+| `src-tauri/src/playtime.rs` | Play time |
 | `src-tauri/src/players.rs` | Switching players |
 | `src-tauri/src/ini.rs` | Reading and writing settings files |
 | `src-tauri/src/skip.rs` | Skip Intro Video |

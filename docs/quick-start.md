@@ -81,10 +81,22 @@ There's room for six players.
 
 On the **Game** tab:
 
-- **Back Up** copies the current player's saves to `save-backups`. Close the game first.
+- **Back Up Saves Before Playing** is on by default. It copies your saves when you press **Play**, if they changed. The newest 10 of
+  each player are kept.
+- **Back Up** makes a copy right now. These are never deleted.
+- **Restore** lists every backup and puts one back. Your current saves are backed up first, so you can change your mind.
 - **Open Folder** and **Open Backups** show you the files.
 
+Close the game before you back up or restore.
+
 To bring in older saves, see the [FAQ](faq.md#can-i-bring-over-older-saves).
+
+## Play Time and Photos
+
+The **Game** tab shows how long each player has played, in total and the last time. It counts while the launcher is open, so leave it
+open during the game.
+
+**Photos** opens the folder where CNF keeps a copy of every photo you save on the phone in the game.
 
 ## Keys in the Game
 

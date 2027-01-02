@@ -11,6 +11,8 @@ mod keys;
 mod mods;
 mod os;
 mod players;
+mod playtime;
+mod saves;
 mod screens;
 mod shaders;
 mod skip;
@@ -21,7 +23,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 use tauri::{Emitter, Manager};
 
 const GAME_EXE: &str = "game_scarlett_master.exe";
@@ -65,6 +67,12 @@ fn game_problem() -> Option<String> {
     (!g.with_file_name("shaders.rpf").is_file()).then(|| "The game's folder doesn't have the whole game: shaders.rpf is missing.".to_owned())
 }
 
+/// Puts right what was interrupted: first a backup that was being put back, then a change of players.
+fn settle() -> Result<(), String> {
+    saves::settle(root())?;
+    players::settle(root())
+}
+
 /// (section, key, value) of settings.ini, and the launcher's own options (wait_for_shaders kept its name from the first launcher).
 #[tauri::command(async)]
 fn state() -> Result<Value, String> {
@@ -73,13 +81,13 @@ fn state() -> Result<Value, String> {
     let mut trouble = None;
     if !running {
         let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-        trouble = players::settle(root()).err();
+        trouble = settle().err();
     }
     let players = players::read(root()).map_err(|e| trouble = Some(e)).ok();
     let settings = ini::parse(&ini::read(&settings_ini())?);
     let own = ini::parse(&ini::read(&launcher_ini())?);
     Ok(json!({
-        "settings": settings, "own": own, "game": game(), "problem": game_problem(), "running": running, "players": players, "trouble": trouble, "root": root(), "mfg": cfg!(windows) && mfg_file().is_file(), "keyboard": cfg!(windows), "screens": screens::list(),
+        "settings": settings, "own": own, "game": game(), "problem": game_problem(), "running": running, "players": players, "trouble": trouble, "played": playtime::read(root()).unwrap_or_default(), "root": root(), "mfg": cfg!(windows) && mfg_file().is_file(), "keyboard": cfg!(windows), "screens": screens::list(),
         "last": *LAST.lock().unwrap_or_else(|e| e.into_inner()), "stutter": cfg!(windows) && darner().is_file(), "version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -205,13 +213,13 @@ fn environment(own: &[(String, String, String)]) -> Vec<(&'static str, Option<St
 }
 
 #[tauri::command(async)]
-fn play(app: tauri::AppHandle) -> Result<(), String> {
+fn play(app: tauri::AppHandle) -> Result<Option<String>, String> {
     start(app, false)
 }
 
 /// Starts the game, lets it build its shaders, and closes it.
 #[tauri::command(async)]
-fn shaders_prepare(app: tauri::AppHandle) -> Result<(), String> {
+fn shaders_prepare(app: tauri::AppHandle) -> Result<Option<String>, String> {
     start(app, true)
 }
 
@@ -225,7 +233,8 @@ fn shaders_clear() -> Result<(), String> {
     shaders::clear(&data())
 }
 
-fn start(app: tauri::AppHandle, prepare: bool) -> Result<(), String> {
+/// What went wrong with the backup of the saves, if anything did: the game starts all the same.
+fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String> {
     let _one = STARTING.lock().unwrap_or_else(|e| e.into_inner());
     if os::cnf_runs() {
         return Err("CNF is already running.".into());
@@ -239,7 +248,7 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<(), String> {
     }
     {
         let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-        players::settle(root())?;
+        settle()?;
     }
     let game = game().expect("checked");
     ensure_link(&os::cnf_folder()?, &data())?;
@@ -253,6 +262,7 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<(), String> {
         own.push((String::new(), "mods".into(), "on".into()));
     }
     let on = |k: &str| own.iter().any(|(_, key, v)| key == k && v == "on");
+    let no_backup = if own.iter().rev().any(|(_, key, v)| key == "backup_saves" && v == "off") { None } else { saves::back_up_by_itself(root()).err() };
     for (name, value) in environment(&own) {
         match value {
             Some(v) => cmd.env(name, v),
@@ -311,6 +321,22 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<(), String> {
         let never = os::until_it_starts(&mut child, &logs(), |text| {
             let _ = app.emit("note", text);
         });
+        // (Written down each minute too, as the launcher can be closed during the game.)
+        let session = (!prepare && never.is_none()).then(|| players::read(root()).ok().and_then(|p| playtime::Session::new(root(), p.active))).flatten().map(Arc::new);
+        let (begun, over) = (Instant::now(), Arc::new(AtomicBool::new(false)));
+        let minutes = session.clone().map(|s| {
+            let over = over.clone();
+            std::thread::spawn(move || {
+                let mut next = Duration::from_secs(60);
+                while !over.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(500));
+                    if begun.elapsed() >= next {
+                        let _ = s.so_far(begun.elapsed());
+                        next += Duration::from_secs(60);
+                    }
+                }
+            })
+        });
         // None: it only plays. Else whether the shaders were built.
         let built = (prepare && never.is_none()).then(|| {
             let done = shaders::follow(&logs(), since, os::cnf_runs, |text| {
@@ -336,6 +362,14 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<(), String> {
         // (cnf can end and start itself again.)
         while os::cnf_runs() {
             std::thread::sleep(Duration::from_secs(1));
+        }
+        over.store(true, Ordering::Relaxed);
+        let long = begun.elapsed();
+        if let Some(t) = minutes {
+            let _ = t.join();
+        }
+        if let Some(s) = session {
+            let _ = s.so_far(long);
         }
         os::tidy();
         #[cfg(target_os = "linux")]
@@ -364,7 +398,7 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<(), String> {
             let _ = w.set_focus();
         }
     });
-    Ok(())
+    Ok(no_backup)
 }
 
 fn newest_log() -> Option<String> {
@@ -424,6 +458,13 @@ fn open(what: String) -> Result<(), String> {
         "data" => data(),
         "saves" => data().join("GameSave"),
         "backups" => root().join("save-backups"),
+        "photos" => {
+            let p = data().join("photos");
+            if !p.is_dir() {
+                return Err("There are no photos yet. Save one on the phone in the game first.".into());
+            }
+            p
+        }
         #[cfg(windows)]
         "kerosene" => return os::show(mods::PAGE),
         #[cfg(windows)]
@@ -441,54 +482,32 @@ fn open(what: String) -> Result<(), String> {
     os::show(&p.to_string_lossy())
 }
 
-fn copy_dir(from: &Path, to: &Path) -> std::io::Result<u32> {
-    std::fs::create_dir_all(to)?;
-    let mut n = 0;
-    for e in std::fs::read_dir(from)? {
-        let e = e?;
-        let t = to.join(e.file_name());
-        if e.file_type()?.is_dir() {
-            n += copy_dir(&e.path(), &t)?;
-        } else {
-            std::fs::copy(e.path(), t)?;
-            n += 1;
-        }
-    }
-    Ok(n)
-}
-
-/// The copy gets its name once it is complete, so that half of one is never taken for a backup.
-fn copy_whole(from: &Path, to: &Path) -> std::io::Result<u32> {
-    let part = to.with_file_name("unfinished");
-    if part.exists() {
-        std::fs::remove_dir_all(&part)?;
-    }
-    let n = copy_dir(from, &part)?;
-    ini::rename(&part, to)?;
-    Ok(n)
-}
-
 /// Copies data\GameSave to save-backups\<date and time>.
 #[tauri::command(async)]
 fn backup_saves() -> Result<String, String> {
     // (The game doesn't start and the player doesn't change until the copy is complete.)
     let _start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
-    let from = data().join("GameSave");
-    if !from.is_dir() {
-        return Err("There are no saves yet.".into());
-    }
     if os::cnf_runs() {
         return Err("Close the game first, so that no save is copied half-written.".into());
     }
-    copy_saves(&from)
+    saves::back_up(root())
 }
 
-fn copy_saves(from: &Path) -> Result<String, String> {
-    let name = os::stamp();
-    let who = players::read(root())?;
-    let name = if who.list.len() > 1 { format!("{name} {}", who.now()) } else { name };
-    let n = copy_whole(from, &root().join("save-backups").join(&name)).map_err(|e| format!("The saves could not be copied: {e}"))?;
-    Ok(format!("{n} files copied to save-backups{}{name}.", std::path::MAIN_SEPARATOR))
+#[tauri::command(async)]
+fn backups() -> Vec<saves::Backup> {
+    saves::list(root())
+}
+
+/// Puts a backup in the place of the chosen player's saves, which are backed up first.
+#[tauri::command(async)]
+fn backup_restore(name: String, automatic: bool) -> Result<(), String> {
+    let _start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    if os::cnf_runs() {
+        return Err("Close the game first, then restore a backup.".into());
+    }
+    settle()?;
+    saves::restore(root(), &name, automatic)
 }
 
 /// Kerosene and the other mods, and the version of Kerosene that GitHub has (`newest`).
@@ -517,9 +536,8 @@ fn mods_install() -> Result<(), String> {
     drop(mods_rest()?);
     let new = mods::fetch(root())?;
     let _start = mods_rest()?;
-    let saves = data().join("GameSave");
-    if saves.is_dir() {
-        copy_saves(&saves)?;
+    if data().join("GameSave").is_dir() {
+        saves::back_up(root())?;
     }
     mods::install(root(), &new)
 }
@@ -616,7 +634,7 @@ fn main() {
             std::thread::spawn(|| update::tidy(OWN.get().expect("own path")));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, shaders_prepare, shaders_clear, keys_read, keys_set, keys_mouse, keys_reset, open, backup_saves, fix_stutter, update_find, update_install, release_notes, #[cfg(windows)] mods_read, #[cfg(windows)] mods_newest, #[cfg(windows)] mods_install, #[cfg(windows)] mods_remove, #[cfg(windows)] mods_switch])
+        .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, shaders_prepare, shaders_clear, keys_read, keys_set, keys_mouse, keys_reset, open, backup_saves, backups, backup_restore, fix_stutter, update_find, update_install, release_notes, #[cfg(windows)] mods_read, #[cfg(windows)] mods_newest, #[cfg(windows)] mods_install, #[cfg(windows)] mods_remove, #[cfg(windows)] mods_switch])
         .run(tauri::generate_context!())
         .expect("the launcher could not start");
 }
@@ -645,27 +663,6 @@ mod tests {
         assert!(game_in(&t).unwrap_err().contains("shaders.rpf"));
         std::fs::write(t.join("shaders.rpf"), "").unwrap();
         assert_eq!(game_in(&t).unwrap(), t.join(GAME_EXE));
-        std::fs::remove_dir_all(&t).unwrap();
-    }
-
-    #[test]
-    fn a_backup_is_whole_or_not_there() {
-        let t = std::env::temp_dir().join(format!("cnf-launcher-backup-{}", std::process::id()));
-        std::fs::create_dir_all(t.join("saves/a")).unwrap();
-        std::fs::write(t.join("saves/a/0"), "save").unwrap();
-        std::fs::create_dir_all(t.join("backups/unfinished/old")).unwrap();
-        assert_eq!(copy_whole(&t.join("saves"), &t.join("backups/one")).unwrap(), 1);
-        assert_eq!(std::fs::read_to_string(t.join("backups/one/a/0")).unwrap(), "save");
-        assert!(!t.join("backups/one/old").exists() && !t.join("backups/unfinished").exists());
-        // A file that can't be read: no backup by that name.
-        #[cfg(windows)]
-        let held = std::os::windows::fs::OpenOptionsExt::share_mode(std::fs::OpenOptions::new().write(true), 0).open(t.join("saves/a/0")).unwrap();
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(t.join("nowhere"), t.join("saves/a/1")).unwrap();
-        assert!(copy_whole(&t.join("saves"), &t.join("backups/two")).is_err());
-        #[cfg(windows)]
-        drop(held);
-        assert!(!t.join("backups/two").exists());
         std::fs::remove_dir_all(&t).unwrap();
     }
 

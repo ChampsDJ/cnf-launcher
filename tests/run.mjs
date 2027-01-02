@@ -28,7 +28,7 @@ const problems = []; let failed = 0, checks = 0;
 const check = (ok, what) => { checks++; if (!ok) { failed++; console.log('FAIL', what); } };
 // Only what runs from this test's own folder is stopped.
 const stop = () => { app.kill(); try { if (linux) execFileSync('pkill', ['-f', `^${base}/`]); else execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process cnf-launcher -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${exe}' } | Stop-Process -Force`]); } catch {} };
-const end = async (code) => { stop(); await sleep(1500); try { fs.rmSync(cnfFolder, { force: true }); fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch {} process.exit(code); };
+let ending = false; const end = async (code) => { ending = true; stop(); await sleep(1500); try { fs.rmSync(cnfFolder, { force: true }); fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch {} process.exit(code); };
 process.on('unhandledRejection', (e) => { console.log('FAIL', e); end(1); });
 setTimeout(() => { console.log('FAIL took too long'); end(1); }, 12 * 60_000).unref();
 
@@ -60,6 +60,9 @@ if (linux) {
   shot = async (n) => fs.writeFileSync(path.join(out, `${n}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
   size = (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await cdp('Runtime.enable'); await cdp('Log.enable');
+  // (The page counts as the one in use, also while the PC is used for something else: a key that is waited for would be given up then.)
+  await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
+  ws.onclose = () => { if (!ending) { console.log('FAIL the launcher was closed during the test'); end(1); } };
 }
 const until = async (s, what, ms = 15000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(100)) if (await js(s)) return check(true); check(false, `${what} (status: ${await js(`document.querySelector('#status').textContent`)})`); };
 const text = (p) => fs.readFileSync(at(p), 'utf8');
@@ -221,10 +224,37 @@ check(text('logs/launcher-intro.txt').trim() === 'shortened' && text('bin/after.
 if (!linux || real) check(text('data/GameSave/from-cnf/save') === 'cnf', 'a save of cnf did not end up in the data folder');
 const seen = text('bin/seen.txt'); for (const s of ['game_scarlett_master.exe', 'CNF_PIPELINE_WAIT_MS=0', 'CNF_LOCAL_BUDGET_MIB=6144']) check(seen.includes(s), `cnf.exe was started without ${s}`);
 check(fs.realpathSync(cnfFolder).toLowerCase() === fs.realpathSync(at('data')).toLowerCase(), 'the folder link leads elsewhere');
-await js(`call('backup_saves')`); const b = fs.readdirSync(at('save-backups')); await js(`document.querySelector('#toast').classList.remove('in')`); check(b.length === 1 && fs.readFileSync(at('save-backups', b[0], 'one/save'), 'utf8') === 'one', 'the backup is not complete');
+await js(`call('backup_saves')`); const byItself = () => (fs.existsSync(at('save-backups/automatic')) ? fs.readdirSync(at('save-backups/automatic')).sort() : []), b = fs.readdirSync(at('save-backups')).filter((n) => n !== 'automatic');
+check(byItself().length === 1 && / Player 1$/.test(byItself()[0]) && text(`save-backups/automatic/${byItself()[0]}/one/save`) === 'one' && !fs.existsSync(at('save-backups/automatic', byItself()[0], 'from-cnf')), `before the game its saves were not backed up: ${byItself()}`); await js(`document.querySelector('#toast').classList.remove('in')`); check(b.length === 1 && fs.readFileSync(at('save-backups', b[0], 'one/save'), 'utf8') === 'one', 'the backup is not complete');
 console.log('play and backup: checked');
 
 if (!real) {
+  // ---- putting a backup back, play time, photos ----
+  const button = (name, n = 0) => js(`[...document.querySelectorAll('#list button')].filter((b) => b.textContent === '${name}')[${n}].click()`), rows = () => js(`[...document.querySelectorAll('#copies .row')].map((r) => r.textContent)`);
+  const yes = async (way, what) => { await until(`document.querySelector('#ask').open`, what); await js(`document.querySelector('#ask [value=${way}]').click()`); };
+  await js('reload()'); const time = JSON.parse(text('players/playtime.json'))['1']; check(time.last >= 5 && time.last < 60 && time.total === time.last, `the play time is ${JSON.stringify(time)}`);
+  await js(`go('game')`); await until(`document.querySelector('#list').textContent.includes('Last time: less than a minute')`, 'the play time is not shown');
+  await js(`info.played = { 1: { total: 11520, last: 2700 } }; draw()`); check(await js(`document.querySelector('#list').textContent.includes('Total: 3 hr 12 min. Last time: 45 min.')`), 'the play time reads wrong'); await js('reload()');
+  check((await js(`call('open', { what: 'photos' }).then(() => '', (e) => e)`)).includes('no photos yet'), 'a folder without photos is opened');
+  fs.writeFileSync(at('data/GameSave/one/save'), 'new'); fs.mkdirSync(at('data/GameSave/later')); fs.writeFileSync(at('data/GameSave/later/save'), 'later'); fs.mkdirSync(at('save-backups/2027-01-01 before players'), { recursive: true });
+  for (let i = 1; i <= 9; i++) fs.cpSync(at('save-backups', b[0]), at(`save-backups/automatic/2020-01-0${i} 10.00.00 Somebody Else 99`), { recursive: true });
+  const all = `document.querySelectorAll('#copies .row').length === 11`, open = async () => { await js(`go('game')`); await button('Restore'); await until(all, 'the backups are not listed'); };
+  for (const sky of ['day', 'night', 'party']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) {
+    await js(`document.querySelector('[data-sky=${sky}]').click()`); await size(w, h); await open(); await sleep(350);
+    const r = await js(`(()=>{const d=document.querySelector('#backups').getBoundingClientRect(),c=document.querySelector('#backups form button').getBoundingClientRect(),n=document.querySelector('#copies'),o=[];if(d.top<0||d.left<0||d.right>innerWidth||d.bottom>innerHeight)o.push('outside');if(c.bottom>d.bottom||c.height<20)o.push('no Close button');if(n.scrollWidth>n.clientWidth+1)o.push('too narrow');for(const e of n.querySelectorAll('.row'))for(const x of e.querySelectorAll('*'))if(x.getBoundingClientRect().right>e.getBoundingClientRect().right+1)o.push('sticks out');return o.join('; ')})()`);
+    check(!r, `backups, ${sky}, ${w}x${h}: ${r}`); await shot(`backups-${sky}-${w}`); await js(`document.querySelector('#backups form button').click()`);
+  }
+  await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740); await open();
+  const said = await rows(); check(/Made by you/.test(said[0]) && /Automatic/.test(said[1]) && /Jan 9, 2020/.test(said[2]) && /Somebody Else 99/.test(said[2]), `the backups read wrong: ${said.slice(0, 3)}`);
+  const first = (n) => js(`document.querySelectorAll('#copies button')[${n}].click()`);
+  await first(0); await yes('no', 'a backup is put back without asking'); await sleep(300); check(text('data/GameSave/one/save') === 'new', 'a backup was put back after a No');
+  await open(); await first(0); await shot('backups-ask'); await yes('yes', 'a backup is put back without asking'); await until(`/are back/.test(document.querySelector('#toast').textContent)`, 'the backup was not put back');
+  check(text('data/GameSave/one/save') === 'one' && !fs.existsSync(at('data/GameSave/later')) && fs.readdirSync(at('data')).filter((n) => n.startsWith('GameSave')).length === 1, 'the saves are not those of the backup');
+  const made = fs.readdirSync(at('save-backups')).filter((n) => / \d\d\.\d\d\.\d\d/.test(n)).sort(); check(made.length === 2 && text(`save-backups/${made[1]}/later/save`) === 'later' && text(`save-backups/${made[0]}/one/save`) === 'one', `what was there before is not backed up: ${made}`);
+  check((await js(`call('backup_restore', { name: '../data', automatic: false }).then(() => '', (e) => e)`)).includes('not there'), 'something else than a backup was put back');
+  check(fs.existsSync(at('save-backups/2027-01-01 before players')), 'a folder of the user\'s own is gone');
+  await js(`document.querySelector('#toast').classList.remove('in')`); console.log('backups and play time: checked');
+
   // ---- Prepare Shaders, and clearing them ----
   const prepared = async (how) => {
     fs.writeFileSync(at('bin/quick.txt'), how);
@@ -236,7 +266,10 @@ if (!real) {
   };
   const half = await prepared('half'); check(half[0].startsWith('The game was closed before') && half.includes('Building shaders: 50%') && half.some((t) => t.startsWith('On the game')), `closed too early: ${half}`);
   if (!linux) check(text('bin/seen.txt').includes('CNF_LAUNCHER_START=always'), 'preparing does not press the start screen');
-  const whole = await prepared('whole'); check(whole[0] === 'The shaders are ready.', `prepared: ${whole}`);
+  const copies = byItself().length, one = text('players/playtime.json'); check(JSON.parse(one)['1'].last === time.last, 'preparing shaders counts as playing');
+  await js(`save({ '@backup_saves': 'off' }, false); writing`); fs.writeFileSync(at('data/GameSave/one/save'), 'off');
+  const whole = await prepared('whole'); check(byItself().length === copies, 'saves are backed up although that is off'); await js(`save({ '@backup_saves': 'on' }, false); writing`); fs.writeFileSync(at('data/GameSave/one/save'), 'one');
+   check(whole[0] === 'The shaders are ready.', `prepared: ${whole}`);
   for (const f of ['pipelines.blobs', 'pipelines.index']) fs.writeFileSync(at('data', f), 'x'.repeat(1e6));
   fs.writeFileSync(at('bin/pipelines.cache'), 'keep'); await js(`go('display'); go('game')`);
   await until(`document.querySelector('#list').textContent.includes('2.0 MB. Prepare')`, 'the size of the shader cache is not shown');
@@ -383,7 +416,7 @@ check(fs.readFileSync(exe).equals(before) && !fs.existsSync(path.join(base, 'cnf
 check(await js(`!document.querySelector('#update').disabled`), 'the update can\'t be tried again');
 const kept = text(ini); if (linux) problems.push(...await js('__bad'));
 release(crypto.createHash('sha256').update(file).digest('hex'));
-await js(`document.querySelector('#update').click()`); await js(`setTimeout(() => document.querySelector('#ask [value=yes]').click(), 50)`);
+ending = true; await js(`document.querySelector('#update').click()`); await js(`setTimeout(() => document.querySelector('#ask [value=yes]').click(), 50)`);
 const old = path.join(base, linux ? 'cnf-launcher-old' : 'cnf-launcher-old.exe'); let fresh = false;
 for (let i = 0; i < 300 && !fresh; i++) { await sleep(100); try { fresh = fs.readFileSync(exe).equals(later) && !fs.existsSync(old); } catch {} }
 check(fresh, 'the update was not installed, or the new launcher did not open'); await sleep(1500);

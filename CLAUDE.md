@@ -5,7 +5,8 @@ commands and a table of what's where. This file has what isn't there: the rules,
 
 ## Where Things Stand
 
-Version **1.1** is released for Windows and Linux. Nothing is left unfinished on `main`.
+Version **1.1** is released for Windows and Linux. Restoring backups, automatic backups, play time and the Photos button are built for
+the next version, but not released. They haven't been tried with the real game on Linux yet.
 
 | Version | What Came With It |
 | --- | --- |
@@ -129,4 +130,8 @@ Build and test it locally first. Don't release it until the owner has tried it.
 ## Ideas for Later
 
 - Browsing and installing other mods from the Mods tab
+- Gyro aiming, controller button remapping, the touchpad and the light bar. Darner and vodka have them, and both are GPL version 3
+- Multiplayer: Darner's is the co-op of [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) (MIT). That mod looks for the game where
+  CNF puts it, and is made for the same game build, so it may load in CNF as it is. Not tried yet. It hooks the game's code, which CNF
+  partly replaces with its own.
 - No Mac version is planned

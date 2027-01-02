@@ -181,9 +181,11 @@ function gamePage() {
     group('This Launcher', line(`Version ${short(info.version)}`, newer ? `Version ${newer} is ready.` : '', newer ? b('Update', update) : b('Check Now', async () => { if (!(await look())) toast('This is the newest version.', true); }), b('Release Notes', news))),
     group('Game', line('Game Folder', info.game ? info.game.replace(/[\\/][^\\/]*$/, '') : 'Not chosen yet', b('Change', async () => { if (await call('pick_game')) await reload(); })),
       info.stutter ? line('Stutter Fix', 'For stutter every few seconds. NVIDIA cards only. Gives cnf.exe a larger shader heap.', b('Fix Stutter', fixStutter)) : ''),
-    group('Saves', line(info.players?.list.length > 1 ? `CNF Saves: ${playing().name}` : 'CNF Saves', sizes ? gb(sizes.saves) : '', b('Back Up', async () => toast(await call('backup_saves'), true)), b('Open Folder', open('saves')), b('Open Backups', open('backups'))),
+    info.players ? group('Play Time', ...info.players.list.map((p) => { const t = info.played?.[p.id]; return line(p.name, t ? `Total: ${long(t.total)}. Last time: ${long(t.last)}.` : 'Not played yet.'); })) : '',
+    group('Saves', line(info.players?.list.length > 1 ? `CNF Saves: ${playing().name}` : 'CNF Saves', sizes ? gb(sizes.saves) : '', b('Open Folder', open('saves'))),
+      line('Backups', 'Back Up makes one now. Restore puts one back.', b('Back Up', async () => toast(await call('backup_saves'), true)), b('Restore', backups), b('Open Backups', open('backups'))),
       line('Saves From Another PC', 'Unpack them into a folder first. Then F11 in the game, System, Import saves, and pick that folder.')),
-    group('Folders', line('Play Folder', info.root, b('Open Folder', open('root'))), line('Logs', 'One for each run.', b('Open Folder', open('logs'))),
+    group('Folders', line('Photos', 'The photos you save on the phone in the game.', b('Open Folder', open('photos'))), line('Play Folder', info.root, b('Open Folder', open('root'))), line('Logs', 'One for each run.', b('Open Folder', open('logs'))),
       line('Settings and Caches', sizes ? `Textures ${gb(sizes.texture)}, game data ${gb(sizes.data)}` : 'Measuring…', b('Open Folder', open('data')))),
   ];
 }
@@ -305,11 +307,35 @@ function modsPage() {
   ];
 }
 
+const long = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return [h && `${h} hr`, m && `${m} min`].filter(Boolean).join(' ') || 'less than a minute'; };
+
+// ---- backups: the list, and putting one back ----
+const day = ({ when }) => { const [y, mo, d, h, m, s] = when.match(/\d+/g); return new Date(y, mo - 1, d, h, m, s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); };
+async function backups() {
+  const all = await call('backups'), mine = info.players.list.length > 1 ? `${playing().name}'s saves` : 'your saves';
+  $('backupsfor').textContent = all.length ? `A backup takes the place of ${mine}. Those are backed up first, so you can go back.` : 'There are no backups yet.';
+  $('copies').replaceChildren(...(all.length ? [el('div', { className: 'rows' }, ...all.map((c) => el('div', { className: 'row' },
+    el('div', { className: 'name' }, el('span', { textContent: day(c) }), el('small', { textContent: [c.who, c.automatic ? 'Automatic' : 'Made by you'].filter(Boolean).join(' · ') })),
+    el('div', { className: 'buttons' }, aria(el('button', { className: 'quiet', textContent: 'Restore', onclick: () => restore(c, mine) }), { 'aria-label': `Restore ${day(c)}` })))))] : []));
+  if (!$('backups').open) $('backups').showModal();
+  $('copies').scrollTop = 0;
+}
+async function restore(c, mine) {
+  $('backups').close();
+  const other = info.players.list.length > 1 && c.who && c.who !== playing().name ? `\n\nIts name says "${c.who}", and you are playing as ${playing().name}.` : '';
+  if (!(await ask(`Put back the saves from ${day(c)}?\n\nThey take the place of ${mine}, which are backed up first.${other}`))) return;
+  try {
+    await call('backup_restore', { name: c.name, automatic: c.automatic });
+    sizes = await call('sizes'); draw();
+    toast(`The saves from ${day(c)} are back.`, true);
+  } catch (e) { toast(e); }
+}
+
 async function prepare() {
   if (info.problem) return toast(info.problem);
   if (!(await ask(`Build the shaders now?\n\nThe game opens. ${info.keyboard ? '' : 'Press the button on its start screen, then wait. '}When the shaders are ready, it closes by itself.\n\nThe first time can take 10 minutes or more. Later it is quick.`))) return;
   await writing;
-  await call('shaders_prepare');
+  const trouble = await call('shaders_prepare'); if (trouble) toast(trouble);
   info.running = true; info.last = null; draw();
 }
 async function clearShaders() {
@@ -366,7 +392,7 @@ function draw(way = 0) {
     groups = groups.sort((a, b) => a[0] - b[0]).map(([, g, ks]) => [g, ks]);
   } else if (p) { groups = p[2]; mine = mineOf(page); }
   // The rows are made anew only when other ones are to be shown.
-  const game = page === 'game' && !q && !only, keyed = page === 'controls' && !q && !only, modded = page === 'mods' && !q && !only, want = JSON.stringify([keyed ? bound : modded ? [mods, kerosene, busy] : game ? [info.game, info.root, info.stutter, info.players, sizes, newer] : 0, groups, !!q]);
+  const game = page === 'game' && !q && !only, keyed = page === 'controls' && !q && !only, modded = page === 'mods' && !q && !only, want = JSON.stringify([keyed ? bound : modded ? [mods, kerosene, busy] : game ? [info.game, info.root, info.stutter, info.players, info.played, sizes, newer] : 0, groups, !!q]);
   if (want !== there) {
     const top = list.scrollTop, held = list.contains(document.activeElement) ? document.activeElement.closest('.row')?.dataset.key : null, label = list.contains(document.activeElement) ? document.activeElement.ariaLabel?.split(':')[0] : null;
     // (A key that waits for its new one goes on waiting if its list is only made anew.)
@@ -559,7 +585,7 @@ $('play').onclick = async () => {
   $('play').disabled = true;
   await writing;
   document.body.classList.add('still');
-  try { await call('play'); info.running = true; info.last = null; draw(); } catch (e) { toast(e); await reload(); }
+  try { const trouble = await call('play'); if (trouble) toast(trouble); info.running = true; info.last = null; draw(); } catch (e) { toast(e); await reload(); }
 };
 $('undo').onclick = undo;
 $('search').oninput = () => { draw(); $('list').scrollTop = 0; };

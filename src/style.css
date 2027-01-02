@@ -36,7 +36,7 @@ body.party {
 html, body { height: 100%; margin: 0; }
 /* The window's size: app.js sets --front (the hotel side fills the height, never cropped) and --side (the settings grow a little slower, so that more of them fit). */
 #front { zoom: var(--front, 1); }
-main, #toast, #ask, #news { zoom: var(--side, 1); }
+main, #toast, #ask, #news, #backups { zoom: var(--side, 1); }
 body { display: grid; grid-template-columns: calc(304px * var(--front, 1)) minmax(0, 1fr); background: var(--wall); overflow: hidden; user-select: none; cursor: default; }
 h2, h3, p { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
@@ -323,10 +323,12 @@ dialog[open] { animation: rise .24s var(--ease); }
 dialog::backdrop { background: #10343a99; animation: told .24s; }
 dialog p { white-space: pre-line; }
 dialog form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-#news { width: 640px; max-width: calc(100vw / var(--side, 1) - 48px); max-height: calc(100vh / var(--side, 1) - 48px); }
-#news[open] { display: flex; flex-direction: column; }
-#news h2 { font-size: 25px; font-weight: 700; font-stretch: 88%; }
+#news, #backups { width: 640px; max-width: calc(100vw / var(--side, 1) - 48px); max-height: calc(100vh / var(--side, 1) - 48px); }
+#news[open], #backups[open] { display: flex; flex-direction: column; }
+#news h2, #backups h2 { font-size: 25px; font-weight: 700; font-stretch: 88%; }
 #notes { flex: 1; min-height: 0; margin: 10px -12px 0 0; padding-right: 12px; overflow: hidden auto; scrollbar-color: #8cc5b9 transparent; outline: none; font-size: 15px; overflow-wrap: anywhere; user-select: text; }
+#copies { flex: 1; min-height: 0; margin: 14px -12px 0 0; padding-right: 12px; overflow: hidden auto; scrollbar-color: #8cc5b9 transparent; outline: none; }
+#copies .row { padding-left: 14px; }
 #notes p { white-space: normal; }
 #notes section + section { margin-top: 24px; padding-top: 18px; border-top: 3px solid var(--mint); }
 #notes h3 { display: flex; align-items: baseline; gap: 10px; font-size: 20px; font-weight: 600; }

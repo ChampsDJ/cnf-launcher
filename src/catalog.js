@@ -3058,6 +3058,23 @@ const CATALOG = {
   "t": "toggle",
   "s": "@"
  },
+ "@backup_saves": {
+  "label": "Back Up Saves Before Playing",
+  "d": "on",
+  "o": [
+   [
+    "off",
+    "Off"
+   ],
+   [
+    "on",
+    "On"
+   ]
+  ],
+  "desc": "Copies your saves each time you press Play, if they changed since the last copy. The newest 10 of each player are kept. Restore, below, puts one back. Backups you make yourself are never deleted.",
+  "t": "toggle",
+  "s": "@"
+ },
  "@keyboard": {
   "label": "Keyboard and Mouse",
   "d": "off",
@@ -3524,7 +3541,8 @@ const PAGES = [
     "Starting the Game",
     [
      "@skip_intro",
-     "@skip_start"
+     "@skip_start",
+     "@backup_saves"
     ]
    ],
    [

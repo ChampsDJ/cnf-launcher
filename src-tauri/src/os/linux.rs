@@ -16,8 +16,6 @@ use tauri::Manager;
 pub const LINE: &str = "\n";
 /// The launcher in a release.
 pub const ASSET: &str = "cnf-launcher-linux-x64.tar.gz";
-/// What a release for this system is tagged with, before its version.
-pub const TAG: &str = "linux-v";
 /// What proton.sh and Proton say, in logs/.
 const SAID: &str = "launcher-proton.txt";
 
@@ -151,6 +149,11 @@ pub fn tidy() {
             unsafe { libc::waitpid(id, std::ptr::null_mut(), libc::WNOHANG) };
         }
     }
+}
+
+/// (Here the player closes cnf: its window is Wine's.)
+pub fn close(_: &Child) -> bool {
+    false
 }
 
 /// Opens a folder, or a page in the browser.

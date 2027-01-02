@@ -4,8 +4,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ini;
+#[cfg(windows)]
+mod keyboard;
+mod keys;
+#[cfg(windows)]
+mod mods;
 mod os;
 mod players;
+mod screens;
+mod shaders;
 mod skip;
 mod update;
 
@@ -72,7 +79,7 @@ fn state() -> Result<Value, String> {
     let settings = ini::parse(&ini::read(&settings_ini())?);
     let own = ini::parse(&ini::read(&launcher_ini())?);
     Ok(json!({
-        "settings": settings, "own": own, "game": game(), "problem": game_problem(), "running": running, "players": players, "trouble": trouble, "root": root(), "mfg": cfg!(windows) && mfg_file().is_file(),
+        "settings": settings, "own": own, "game": game(), "problem": game_problem(), "running": running, "players": players, "trouble": trouble, "root": root(), "mfg": cfg!(windows) && mfg_file().is_file(), "keyboard": cfg!(windows), "screens": screens::list(),
         "last": *LAST.lock().unwrap_or_else(|e| e.into_inner()), "stutter": cfg!(windows) && darner().is_file(), "version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -127,7 +134,7 @@ fn sizes() -> Value {
         let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
         rd.flatten().map(|e| if e.file_type().is_ok_and(|t| t.is_dir()) { size(&e.path()) } else { e.metadata().map_or(0, |m| m.len()) }).sum()
     }
-    json!({ "texture": size(&data().join("texture_cache")), "data": size(&data().join("zlib_cache")), "saves": size(&data().join("GameSave")) })
+    json!({ "texture": size(&data().join("texture_cache")), "data": size(&data().join("zlib_cache")), "saves": size(&data().join("GameSave")), "shaders": shaders::size(&data()) })
 }
 
 /// The game's executable in the folder the user chose, if the game is really there.
@@ -199,6 +206,26 @@ fn environment(own: &[(String, String, String)]) -> Vec<(&'static str, Option<St
 
 #[tauri::command(async)]
 fn play(app: tauri::AppHandle) -> Result<(), String> {
+    start(app, false)
+}
+
+/// Starts the game, lets it build its shaders, and closes it.
+#[tauri::command(async)]
+fn shaders_prepare(app: tauri::AppHandle) -> Result<(), String> {
+    start(app, true)
+}
+
+/// Deletes the shaders cnf has built. It builds them again.
+#[tauri::command(async)]
+fn shaders_clear() -> Result<(), String> {
+    let _start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    if os::cnf_runs() {
+        return Err("Close the game first, then clear the shader cache.".into());
+    }
+    shaders::clear(&data())
+}
+
+fn start(app: tauri::AppHandle, prepare: bool) -> Result<(), String> {
     let _one = STARTING.lock().unwrap_or_else(|e| e.into_inner());
     if os::cnf_runs() {
         return Err("CNF is already running.".into());
@@ -218,7 +245,13 @@ fn play(app: tauri::AppHandle) -> Result<(), String> {
     ensure_link(&os::cnf_folder()?, &data())?;
     std::fs::create_dir_all(logs()).map_err(|e| format!("{}: {e}", logs().display()))?;
     let mut cmd = os::cnf(root(), &game, &logs())?;
-    let own = ini::parse(&ini::read(&launcher_ini())?);
+    let mut own = ini::parse(&ini::read(&launcher_ini())?);
+    // Mods that were put in without the launcher are its own from now on, unless they were turned off here.
+    #[cfg(windows)]
+    if keyboard::take_over(root())? && !own.iter().any(|(_, key, _)| key == "mods") {
+        set_values(vec![Change { section: "@".into(), key: "mods".into(), value: "on".into() }])?;
+        own.push((String::new(), "mods".into(), "on".into()));
+    }
     let on = |k: &str| own.iter().any(|(_, key, v)| key == k && v == "on");
     for (name, value) in environment(&own) {
         match value {
@@ -228,14 +261,48 @@ fn play(app: tauri::AppHandle) -> Result<(), String> {
     }
     #[cfg(windows)]
     place_mod(&mfg_file(), &root().join("bin").join("winmm.dll"), on("mfg_unlocker"))?;
+    #[cfg(windows)]
+    let (keys, on_start) = (on("keyboard"), on("skip_start"));
+    #[cfg(windows)]
+    let press = if prepare { "always" } else if on_start { "1" } else { "0" };
+    #[cfg(windows)]
+    cmd.env("CNF_LAUNCHER_START", press);
+    #[cfg(windows)]
+    let mods_on = on("mods");
+    #[cfg(windows)]
+    let mods = mods_on && !prepare && mods::there(root());
+    #[cfg(windows)]
+    if mods {
+        cmd.env("CNF_LAUNCHER_MODS", mods::folder(root()));
+    } else {
+        cmd.env_remove("CNF_LAUNCHER_MODS");
+    }
+    #[cfg(windows)]
+    match keyboard::place(root(), &logs(), keys || press != "0" || mods, keys)? {
+        Some(folder) => cmd.env("CNF_LAUNCHER_KEYBOARD", folder),
+        None => cmd.env_remove("CNF_LAUNCHER_KEYBOARD"),
+    };
+    let screen = own.iter().rev().find(|(section, key, _)| section.is_empty() && key == "screen").map(|(_, _, v)| v.clone());
+    #[cfg(target_os = "linux")]
+    let was = screens::say(screen.as_deref());
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let mut child = cmd.spawn().map_err(|e| format!("cnf.exe could not be started: {e}"))?;
+    let since = SystemTime::now();
+    let mut child = cmd.spawn().map_err(|e| {
+        #[cfg(target_os = "linux")]
+        was.iter().for_each(|w| screens::back(w));
+        format!("cnf.exe could not be started: {e}")
+    })?;
     let (process, ended) = (os::finder(&child), Arc::new(AtomicBool::new(false)));
     // (The handle stays good: `child` is let go only after the intro's thread has ended.)
     let intro = on("skip_intro").then(|| {
         let ended = ended.clone();
         std::thread::spawn(move || skip::intro(process, || !ended.load(Ordering::Relaxed)))
     });
+    #[cfg(windows)]
+    if let Some(s) = screens::picked(&screens::list(), screen.as_deref()).filter(|s| !s.main).cloned() {
+        let ended = ended.clone();
+        std::thread::spawn(move || screens::keep_on(&s, os::cnf_ids, || !ended.load(Ordering::Relaxed) || os::cnf_runs()));
+    }
     std::thread::spawn(move || {
         let w = app.get_webview_window("main");
         if let Some(w) = &w {
@@ -244,7 +311,18 @@ fn play(app: tauri::AppHandle) -> Result<(), String> {
         let never = os::until_it_starts(&mut child, &logs(), |text| {
             let _ = app.emit("note", text);
         });
+        // None: it only plays. Else whether the shaders were built.
+        let built = (prepare && never.is_none()).then(|| {
+            let done = shaders::follow(&logs(), since, os::cnf_runs, |text| {
+                let _ = app.emit("note", text);
+            });
+            if done && !os::close(&child) {
+                let _ = app.emit("note", "The shaders are ready. Close the game, or keep playing.");
+            }
+            done
+        });
         if never.is_none()
+            && !prepare
             && let Some(w) = &w
         {
             std::thread::sleep(Duration::from_millis(900));
@@ -260,8 +338,22 @@ fn play(app: tauri::AppHandle) -> Result<(), String> {
             std::thread::sleep(Duration::from_secs(1));
         }
         os::tidy();
+        #[cfg(target_os = "linux")]
+        was.iter().for_each(|w| screens::back(w));
+        #[cfg(windows)]
+        let off = keyboard::trouble(&logs(), keys, mods);
+        #[cfg(windows)]
+        if !keys && !on_start && !mods_on {
+            // (It was there for Prepare Shaders alone.)
+            let _ = keyboard::place(root(), &logs(), false, false);
+        }
+        #[cfg(not(windows))]
+        let off: Option<String> = None;
         let text = match (never, code) {
             (Some(why), _) => why,
+            (_, Some(0)) if built == Some(true) => "The shaders are ready.".to_owned(),
+            (_, Some(0)) if built == Some(false) => "The game was closed before all shaders were built. Prepare Shaders goes on from there.".to_owned(),
+            (_, Some(0)) if off.is_some() => off.unwrap_or_default(),
             (_, Some(0)) => "The game closed normally.".to_owned(),
             (_, c) => format!("CNF ended with exit code {}. {}", c.unwrap_or(-1), newest_log().map_or("It left no log.".to_owned(), |n| format!("Newest log: {n}"))),
         };
@@ -280,6 +372,49 @@ fn newest_log() -> Option<String> {
     all.max_by_key(|e| e.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH)).map(|e| e.file_name().to_string_lossy().into_owned())
 }
 
+fn keys_text() -> Result<(PathBuf, String), String> {
+    let file = keys::file(root())?;
+    let text = ini::read(&file)?;
+    Ok((file, text))
+}
+
+/// The keys of Keyboard and Mouse, and the mouse's speeds.
+#[tauri::command(async)]
+fn keys_read() -> Result<Value, String> {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    Ok(keys::list(&keys_text()?.1))
+}
+
+/// Gives a row another key (Windows' number for it; none: the usual one). The names of both keys, if that changed anything.
+#[tauri::command(async)]
+fn keys_set(row: String, key: Option<u16>) -> Result<Option<[String; 2]>, String> {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let (file, text) = keys_text()?;
+    let key = key.or_else(|| keys::usual(&row)).ok_or("There is no such key.")?;
+    let Some((text, names)) = keys::changed(&text, &row, key)? else { return Ok(None) };
+    ini::write(&file, &text)?;
+    Ok(Some(names))
+}
+
+#[tauri::command(async)]
+fn keys_mouse(what: String, value: String) -> Result<(), String> {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let (file, text) = keys_text()?;
+    ini::write(&file, &keys::with_mouse(&text, &what, &value)?)
+}
+
+#[tauri::command(async)]
+fn keys_reset() -> Result<(), String> {
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    keys::reset(root())
+}
+
+/// (version, day, text) of each release, newest first.
+#[tauri::command(async)]
+fn release_notes() -> Result<Vec<(String, String, String)>, String> {
+    update::news()
+}
+
 /// Opens one of the play folder's folders.
 #[tauri::command(async)]
 fn open(what: String) -> Result<(), String> {
@@ -289,7 +424,15 @@ fn open(what: String) -> Result<(), String> {
         "data" => data(),
         "saves" => data().join("GameSave"),
         "backups" => root().join("save-backups"),
-        "news" => return os::show(update::NEWS),
+        #[cfg(windows)]
+        "kerosene" => return os::show(mods::PAGE),
+        #[cfg(windows)]
+        "mods" => {
+            let p = mods::folder(root());
+            std::fs::create_dir_all(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            p
+        }
+        "keys" => return os::show(&keys::file(root())?.to_string_lossy()),
         _ => return Err("There is no such folder.".into()),
     };
     if !p.is_dir() {
@@ -337,11 +480,62 @@ fn backup_saves() -> Result<String, String> {
     if os::cnf_runs() {
         return Err("Close the game first, so that no save is copied half-written.".into());
     }
+    copy_saves(&from)
+}
+
+fn copy_saves(from: &Path) -> Result<String, String> {
     let name = os::stamp();
     let who = players::read(root())?;
     let name = if who.list.len() > 1 { format!("{name} {}", who.now()) } else { name };
-    let n = copy_whole(&from, &root().join("save-backups").join(&name)).map_err(|e| format!("The saves could not be copied: {e}"))?;
+    let n = copy_whole(from, &root().join("save-backups").join(&name)).map_err(|e| format!("The saves could not be copied: {e}"))?;
     Ok(format!("{n} files copied to save-backups{}{name}.", std::path::MAIN_SEPARATOR))
+}
+
+/// Kerosene and the other mods, and the version of Kerosene that GitHub has (`newest`).
+#[cfg(windows)]
+#[tauri::command(async)]
+fn mods_read() -> Value {
+    mods::state(root())
+}
+
+#[cfg(windows)]
+#[tauri::command(async)]
+fn mods_newest() -> Result<String, String> {
+    mods::newest().map(|r| r.version)
+}
+
+#[cfg(windows)]
+fn mods_rest() -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    let start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    if os::cnf_runs() { Err("Close the game first, then change its mods.".into()) } else { Ok(start) }
+}
+
+/// Installs the newest Kerosene, or puts it in the place of an older one, after a copy of the saves.
+#[cfg(windows)]
+#[tauri::command(async)]
+fn mods_install() -> Result<(), String> {
+    drop(mods_rest()?);
+    let new = mods::fetch(root())?;
+    let _start = mods_rest()?;
+    let saves = data().join("GameSave");
+    if saves.is_dir() {
+        copy_saves(&saves)?;
+    }
+    mods::install(root(), &new)
+}
+
+#[cfg(windows)]
+#[tauri::command(async)]
+fn mods_remove() -> Result<(), String> {
+    let _start = mods_rest()?;
+    mods::remove(root())
+}
+
+#[cfg(windows)]
+#[tauri::command(async)]
+fn mods_switch(name: String, on: bool) -> Result<(), String> {
+    let _start = mods_rest()?;
+    mods::switch(root(), &name, on)
 }
 
 /// Darner's tool for the driver's profiles, if it is there.
@@ -422,7 +616,7 @@ fn main() {
             std::thread::spawn(|| update::tidy(OWN.get().expect("own path")));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, open, backup_saves, fix_stutter, update_find, update_install])
+        .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, shaders_prepare, shaders_clear, keys_read, keys_set, keys_mouse, keys_reset, open, backup_saves, fix_stutter, update_find, update_install, release_notes, #[cfg(windows)] mods_read, #[cfg(windows)] mods_newest, #[cfg(windows)] mods_install, #[cfg(windows)] mods_remove, #[cfg(windows)] mods_switch])
         .run(tauri::generate_context!())
         .expect("the launcher could not start");
 }

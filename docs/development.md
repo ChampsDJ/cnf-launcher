@@ -19,10 +19,11 @@ Copy the launcher into your CNF folder to use it.
 
 ```powershell
 cargo test --locked --manifest-path src-tauri/Cargo.toml
+cargo test --locked --manifest-path keyboard/Cargo.toml
 node tests/run.mjs cnf-launcher.exe
 ```
 
-The first command tests the code. The second needs [Node.js](https://nodejs.org) 22 or later. It opens the real launcher
+The first two commands test the code, the second one on Windows only. The third needs [Node.js](https://nodejs.org) 22 or later. It opens the real launcher
 on a temporary folder, with a stand-in for CNF, and checks that:
 
 - every value of every setting, and every preset, is saved correctly
@@ -30,14 +31,18 @@ on a temporary folder, with a stand-in for CNF, and checks that:
 - fast clicks, undo, damaged files and saves in two places lose nothing
 - nothing is cut off at any window size, in all three themes
 - an update replaces the launcher, and a wrong download is refused
+- keys can be changed, and Kerosene can be installed, updated and removed
+- release notes are shown as text only
 - Play, backups and the "already running" checks work, and animation stops during the game
 
 Close CNF and the launcher before you run it.
 
-GitHub runs both on Windows and Linux for every change. On Linux it also starts a stand-in for CNF under the real GE-Proton.
-A `v1.0` tag makes a Windows release and a `linux-v1.0` tag makes a Linux one, only if that system's tests pass. Each launcher
-only looks for its own system's releases. Two things aren't covered there, because
-they need files that can't be shared: running the real game, and Skip Intro Video on the game's own video library.
+GitHub runs them on Windows and Linux for every change. On Linux it also starts a stand-in for CNF under the real GE-Proton.
+A tag such as `v1.1` makes one release for both, only if every test passes on both. Each launcher finds its own file in it by
+name. The tag must match the version in `Cargo.toml` and the **New in** heading in `docs/release-notes.md`.
+
+Two things aren't covered there, because they need files that can't be shared: running the real game, and Skip Intro Video on the game's own
+video library. Keyboard and Mouse, Mods and Screen are tried by hand in the real game on Windows.
 
 ## What's Where
 
@@ -48,8 +53,14 @@ they need files that can't be shared: running the real game, and Skip Intro Vide
 | `src-tauri/src/players.rs` | Switching players |
 | `src-tauri/src/ini.rs` | Reading and writing settings files |
 | `src-tauri/src/skip.rs` | Skip Intro Video |
-| `src-tauri/src/update.rs` | Updates |
+| `src-tauri/src/screens.rs` | The monitor the game opens on |
+| `src-tauri/src/shaders.rs` | Prepare Shaders and Clear Shader Cache |
+| `src-tauri/src/keys.rs`, `keyboard.rs` | The key list, and putting the add-on in place |
+| `src-tauri/src/mods.rs` | Kerosene and other mods |
+| `src-tauri/src/update.rs` | Updates and release notes |
 | `src-tauri/src/os/` | What Windows and Linux do differently |
+| `keyboard/addon/` | The add-on that runs inside CNF: TrueKeys, the start screen button, and loading mods |
+| `keyboard/truekeys/` | TrueKeys, with a few changes. See its [README](../keyboard/truekeys/README.md) |
 | `tests/` | The tests that drive the real window |
 | `tools/vodka2cnf.py` | Converts vodka saves |
 | `icon/` | The icon and the banner, and what draws them |
@@ -57,4 +68,4 @@ they need files that can't be shared: running the real game, and Skip Intro Vide
 ## When a New CNF Build Comes Out
 
 - Compare its `bin\settings.md` with `src/catalog.js`.
-- Skip Intro Video needs to be matched to the new build. Until then, it turns itself off.
+- Skip Intro Video and Keyboard and Mouse need to be matched to the new build. Until then, they turn themselves off.

@@ -1,5 +1,6 @@
 /target/
 /src-tauri/target/
+/keyboard/target/
 /src-tauri/gen/
 /tests/out/
 /cnf-launcher.exe

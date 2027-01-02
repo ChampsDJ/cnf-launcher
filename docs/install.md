@@ -31,21 +31,23 @@
 
 - **The Launcher:** click **Update** when it shows up at the top. Players, saves and settings stay. To do it by hand, close
   the launcher and the game, then replace `cnf-launcher.exe`.
-- **CNF:** close both, then replace `bin` and the files that came with CNF. Keep `data`, `players`, `save-backups` and
-  the launcher's files. Back up your saves first.
+- **CNF:** close both, then replace `bin` and the files that came with CNF. Keep `data`, `players`, `keyboard`, `mods`,
+  `save-backups` and the launcher's files. Back up your saves first.
 
 ## Linux
 
-The Linux launcher has its own release and its own updates. GitHub tests it with the same Proton version CNF uses.
+The Linux launcher comes in the same release as the Windows one. GitHub tests it with the same Proton version CNF uses.
 
 1. Install WebKitGTK 4.1 if you don't have it:
    - **Ubuntu, Debian, Mint:** `sudo apt install libwebkit2gtk-4.1-0`
    - **Fedora:** `sudo dnf install webkit2gtk4.1`
    - **Arch:** `sudo pacman -S webkit2gtk-4.1`
-2. Get `cnf-launcher-linux-x64.tar.gz` from the newest Linux release on the
-   [Releases page](https://github.com/ChampsDJ/cnf-launcher/releases), and extract it into your CNF folder, next to
+2. Download `cnf-launcher-linux-x64.tar.gz` from
+   [Releases](https://github.com/ChampsDJ/cnf-launcher/releases/latest), and extract it into your CNF folder, next to
    `proton.sh`.
 3. Run `./cnf-launcher` from that folder. Pick the game if it asks, then press **Play**.
+
+Keyboard and Mouse, Mods and Skip Start Screen Button are only on Windows for now.
 
 The first Play downloads Proton, about 600 MB, with CNF's own `proton.sh`. The launcher shows how far it is.
 
@@ -77,6 +79,8 @@ CNF-play\
   cnf-launcher.exe, launcher.ini
   launch.cmd, configure.cmd, bin\   CNF 2.0
   data\           the current player's saves and settings, and the shared caches
+  keyboard\       your keys and mouse speeds
+  mods\           Kerosene and other mods
   players\        the other players' saves and settings
   save-backups\   copies made by Back Up
   logs\           one for each run

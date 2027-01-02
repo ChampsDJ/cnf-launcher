@@ -5,9 +5,9 @@
 | Topic | Questions |
 | --- | --- |
 | **[The Launcher](#the-launcher)** | [Official?](#is-it-official) · [Safe Download?](#is-my-download-the-real-one) · [Updates?](#how-do-i-update-it) · [Online?](#does-it-go-online) · [Linux?](#does-it-run-on-linux) |
-| **[CNF and the Game](#cnf-and-the-game)** | [Where's CNF?](#where-do-i-get-cnf) · [Safe?](#is-cnf-safe) · [Changed Files?](#does-the-launcher-change-my-files) |
+| **[CNF and the Game](#cnf-and-the-game)** | [Where's CNF?](#where-do-i-get-cnf) · [Safe?](#is-cnf-safe) · [Changed Files?](#does-the-launcher-change-my-files) · [Mods?](#are-mods-safe) |
 | **[Saves and Players](#saves-and-players)** | [Older Saves?](#can-i-bring-over-older-saves) · [What's Shared?](#what-do-players-share) |
-| **[Performance and Hardware](#performance-and-hardware)** | [Slower?](#does-it-slow-the-game-down) · [Upscalers?](#which-upscaler-will-i-get) · [Controllers?](#which-controllers-work) · [Disk Space?](#how-much-space-does-it-use) |
+| **[Performance and Hardware](#performance-and-hardware)** | [Slower?](#does-it-slow-the-game-down) · [Upscalers?](#which-upscaler-will-i-get) · [Controllers?](#which-controllers-work) · [Keyboard?](#can-i-play-with-a-keyboard-and-mouse) · [Disk Space?](#how-much-space-does-it-use) |
 | **[Missing Options](#missing-options)** | [MFG Unlocker?](#where-are-mfg-unlocker-and-stutter-fix) · [Start Screen?](#can-it-skip-the-start-screen-button) |
 
 ---
@@ -38,12 +38,15 @@ Nothing installs without a click. To look for one yourself, go to **Game > This 
 
 #### Does It Go Online?
 
-**Only to GitHub, for updates.** It looks for a new version when it opens. To stop that, turn off **Game > Updates > Check
-for Launcher Updates**. There's no account and no tracking.
+**Only to GitHub.** It looks for a new version when it opens, and for a new Kerosene when you open the **Mods** tab with Kerosene
+installed. To stop both, turn off **Game > Updates > Check for Launcher Updates**. It also goes there when you click Update,
+Install or Release Notes. There's no account and no tracking.
+
+Kerosene goes online by itself while you play. It asks GitHub and its own website for updates and a list of known bad files.
 
 #### Does It Run on Linux?
 
-**Yes.** It has its own download and its own updates. See
+**Yes.** Every release has a file for Windows and one for Linux, and the launcher always updates to the right one. See
 [Linux](install.md#linux).
 
 ---
@@ -63,7 +66,14 @@ before you run it.
 
 - **Game files:** never.
 - **CNF's settings file:** yes, that's how it changes settings.
-- **Skip Intro Video:** only changes the running game's memory. It's off until you turn it on.
+- **Skip Intro Video, Keyboard and Mouse, Skip Start Screen Button:** only change the running game's memory. They're off
+  until you turn them on.
+- **CNF's `bin` folder:** the last two and Mods put one small file there, `XINPUT1_4.dll`. It's taken away when they're all off.
+
+#### Are Mods Safe?
+
+**Only use mods you trust.** A mod can do anything a program can. The launcher downloads Kerosene from its own GitHub page and checks
+the file, but it doesn't check other mods. Your saves are backed up before Kerosene is installed. Use mods in story mode only.
 
 ---
 
@@ -103,6 +113,11 @@ before you run it.
 
 XInput, DualShock 4 and DualSense, over USB or Bluetooth.
 
+#### Can I Play With a Keyboard and Mouse?
+
+**Yes, on Windows.** Turn on **Controls > Keyboard and Mouse**. You can change every key there. See
+[Keyboard and Mouse](quick-start.md#keyboard-and-mouse).
+
 #### How Much Space Does It Use?
 
 | Cache | Grows Up To |
@@ -123,4 +138,5 @@ in the `tools` folder: `mfg\MFGUnlocker.dll` and `darner.exe`.
 
 #### Can It Skip the Start Screen Button?
 
-**No.** It never worked reliably, so it was taken out.
+**Yes, on Windows.** Turn on **Game > Starting the Game > Skip Start Screen Button**. It presses the button once the game is the
+window in front.

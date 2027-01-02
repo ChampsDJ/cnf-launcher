@@ -2,6 +2,26 @@
 
 [Home](../README.md) · [All Releases](https://github.com/ChampsDJ/cnf-launcher/releases)
 
+## 1.1 (January 1, 2027)
+
+**New on Windows and Linux**
+
+- **Screen** picks the monitor the game opens on
+- **Prepare Shaders** and **Clear Shader Cache** on the **Game** tab
+- **Release Notes** open inside the launcher
+- Six bigger tabs: Display, Graphics, Controls, Mods, Advanced and Game
+- One release for Windows and Linux
+
+**New on Windows**
+
+- **Keyboard and Mouse,** with every key and the mouse speeds on the **Controls** tab
+- **Mods:** install, update, turn off and remove Kerosene, and turn other `.asi` mods on or off
+- **Skip Start Screen Button**
+
+**Fixed**
+
+- On Linux, the game could open on a smaller second monitor when the system didn't name a main one
+
 ## 1.0.1 (January 1, 2027)
 
 - **Find the Game** and **Change** ask for your game's folder, not its `.exe`

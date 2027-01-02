@@ -23,7 +23,15 @@ const keys = (p) => p[2].flatMap((g) => g[1]);
 function take(s) {
   info = s;
   // (Only where the file for it is there.)
-  if (!s.mfg && CATALOG['@mfg_unlocker']) { delete CATALOG['@mfg_unlocker']; for (const [, , gs] of PAGES) for (const g of gs) g[1] = g[1].filter((k) => k !== '@mfg_unlocker'); }
+  for (const [there, k] of [[s.mfg, '@mfg_unlocker'], [s.keyboard, '@keyboard'], [s.keyboard, '@skip_start'], [s.keyboard, '@mods']]) if (!there && CATALOG[k]) {
+    delete CATALOG[k];
+    for (const [, , gs] of PAGES) { for (const g of gs) g[1] = g[1].filter((x) => x !== k); gs.splice(0, Infinity, ...gs.filter((g) => g[1].length)); }
+  }
+  tabs[TABS.findIndex((t) => t[0] === 'mods')].hidden = !s.keyboard;
+  // (The screens there are now. Two of the same name are numbered; one that was picked and is gone is still shown.)
+  const named = (s.screens || []).map((x) => `${x.name} (${x.width} × ${x.height})`), picked = s.own.filter((o) => !o[0] && o[1] === 'screen').at(-1)?.[2];
+  CATALOG['@screen'].o = [['main', 'Main Display'], ...(s.screens || []).map((x, i) => [x.id, named.filter((n) => n === named[i]).length > 1 ? `${i + 1}: ${named[i]}` : named[i]])];
+  if (picked && !CATALOG['@screen'].o.some((o) => o[0] === picked)) CATALOG['@screen'].o.push([picked, 'Not Connected']);
   values = {};
   const from = (k, list, sec, name) => { for (const [a, b, v] of list) if (a === sec && b === name) values[k] = v; };
   for (const k in CATALOG) CATALOG[k].s === '@' ? from(k, s.own, '', k.slice(1)) : from(k, s.settings, CATALOG[k].s, k);
@@ -169,7 +177,8 @@ function gamePage() {
   const open = (what) => () => call('open', { what });
   const group = (name, ...rows) => el('section', { className: 'group' }, el('h3', { textContent: name }), el('div', { className: 'rows' }, ...rows));
   return [
-    group('This Launcher', line(`Version ${short(info.version)}`, newer ? `Version ${newer} is ready.` : '', newer ? b('Update', update) : b('Check Now', async () => { if (!(await look())) toast('This is the newest version.', true); }), b('Release Notes', open('news')))),
+    group('Shaders', line('Shader Cache', `${sizes ? `${gb(sizes.shaders)}. ` : ''}Prepare builds missing shaders before you play. Clear deletes them all, if graphics look wrong.`, b('Prepare Shaders', prepare), b('Clear Shader Cache', clearShaders))),
+    group('This Launcher', line(`Version ${short(info.version)}`, newer ? `Version ${newer} is ready.` : '', newer ? b('Update', update) : b('Check Now', async () => { if (!(await look())) toast('This is the newest version.', true); }), b('Release Notes', news))),
     group('Game', line('Game Folder', info.game ? info.game.replace(/[\\/][^\\/]*$/, '') : 'Not chosen yet', b('Change', async () => { if (await call('pick_game')) await reload(); })),
       info.stutter ? line('Stutter Fix', 'For stutter every few seconds. NVIDIA cards only. Gives cnf.exe a larger shader heap.', b('Fix Stutter', fixStutter)) : ''),
     group('Saves', line(info.players?.list.length > 1 ? `CNF Saves: ${playing().name}` : 'CNF Saves', sizes ? gb(sizes.saves) : '', b('Back Up', async () => toast(await call('backup_saves'), true)), b('Open Folder', open('saves')), b('Open Backups', open('backups'))),
@@ -177,6 +186,137 @@ function gamePage() {
     group('Folders', line('Play Folder', info.root, b('Open Folder', open('root'))), line('Logs', 'One for each run.', b('Open Folder', open('logs'))),
       line('Settings and Caches', sizes ? `Textures ${gb(sizes.texture)}, game data ${gb(sizes.data)}` : 'Measuring…', b('Open Folder', open('data')))),
   ];
+}
+// ---- keys: a click on one, then the new one. What was on that goes to the old one. ----
+let bound = null, hearing = null;
+const SAY = { CapsLock: 'Caps Lock', PageUp: 'Page Up', PageDown: 'Page Down', LShift: 'Left Shift', RShift: 'Right Shift', LCtrl: 'Left Ctrl', RCtrl: 'Right Ctrl', LAlt: 'Left Alt', RAlt: 'Right Alt', Semicolon: ';', Equals: '=', Comma: ',', Minus: '-', Period: '.', Slash: '/', Grave: '`', LBracket: '[', Backslash: '\\', RBracket: ']', Quote: "'", Left: 'Left Arrow', Right: 'Right Arrow', Up: 'Up Arrow', Down: 'Down Arrow', Mouse3: 'Middle Mouse', Mouse4: 'Mouse 4', Mouse5: 'Mouse 5', NumMul: 'Num *', NumAdd: 'Num +', NumSub: 'Num -', NumDecimal: 'Num .', NumDiv: 'Num /' };
+const keyName = (n) => (!n ? 'Changed by Hand' : SAY[n] ?? n.replace(/^Num(\d)$/, 'Num $1'));
+async function keysRead() { bound = await call('keys_read'); draw(); }
+function deaf() { if (!hearing) return; const b = hearing.button; b.classList.remove('hears'); b.textContent = b.dataset.name; hearing = null; }
+function hear(row, label, button) {
+  const again = hearing?.button === button;
+  deaf();
+  if (again) return;
+  hearing = { row, label, button }; button.classList.add('hears'); button.textContent = 'Press a Key';
+}
+async function rebind(key) {
+  const { row, label } = hearing, named = `F${key - 111}`;
+  deaf();
+  // (A shortcut of cnf's own, without a second key held.)
+  const taken = Object.keys(CATALOG).find((k) => CATALOG[k].t === 'key' && keyPart(k, get(k)) === named);
+  if (taken) return toast(`${named} is CNF's own key: ${CATALOG[taken].label}.`);
+  if (named === 'F7' && get('@mods') === 'on') return toast("F7 opens Kerosene's menu.");
+  await keysSet(row, label, key);
+}
+async function keysSet(row, label, key) {
+  try {
+    const names = await call('keys_set', { row, key });
+    if (names) toast(`${label} is on ${keyName(names[1])} now. What ${keyName(names[1])} did is on ${keyName(names[0])}.`, true);
+  } catch (e) { toast(e); }
+  await keysRead();
+}
+// (Before anything else hears them. Left and right Shift, Ctrl and Alt are keys of their own in the file.)
+const SIDES = { 16: [0xA0, 0xA1], 17: [0xA2, 0xA3], 18: [0xA4, 0xA5] };
+addEventListener('keydown', (e) => {
+  if (!hearing) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.repeat) return;
+  if (e.keyCode === 27) return deaf();
+  rebind(SIDES[e.keyCode]?.[e.location === 2 ? 1 : 0] ?? e.keyCode);
+}, true);
+for (const kind of ['mousedown', 'mouseup', 'auxclick']) addEventListener(kind, (e) => {
+  if (e.button === 3 || e.button === 4) e.preventDefault();
+  if (!hearing || kind !== 'mousedown') return;
+  if (e.button === 0) { if (e.target !== hearing.button) deaf(); return; }
+  e.preventDefault(); e.stopImmediatePropagation();
+  rebind({ 1: 4, 2: 2, 3: 5, 4: 6 }[e.button]);
+}, true);
+addEventListener('blur', deaf);
+
+function keysPage() {
+  if (!bound) return [];
+  const sec = (name, ...rows) => el('section', { className: 'group' }, el('h3', { textContent: name }), el('div', { className: 'rows' }, ...rows));
+  const line = (label, now, usual, reset, ctl, small) => el('div', { className: `row${now !== usual ? ' changed' : ''}` }, el('div', { className: 'name' }, el('span', { textContent: label }), small ? el('small', { textContent: small }) : null),
+    el('div', { className: 'end' }, reset ? aria(el('button', { className: 'back', textContent: 'Reset', onclick: reset }), { 'aria-label': `Reset ${label}` }) : null, el('div', { className: 'ctl' }, ctl)));
+  const mouse = (what, label) => {
+    const [now, usual] = bound.mouse[what], put = async (value) => { try { await call('keys_mouse', { what, value }); } catch (e) { toast(e); } await keysRead(); };
+    if (what === 'invert_y') return line(label, now, usual, () => put(usual), aria(el('button', { className: 'sw', onclick: () => put(now === 'true' ? 'false' : 'true') }), { role: 'switch', 'aria-label': label, 'aria-checked': now === 'true' }));
+    const out = el('output'), i = aria(el('input', { type: 'range', min: 0.1, max: Math.max(4, Number(now)), step: 0.05 }), { 'aria-label': label });
+    const at = () => { i.style.setProperty('--at', (100 * (i.value - i.min)) / (i.max - i.min) + '%'); out.textContent = `${Number(i.value)}x`; };
+    i.value = now; at(); i.oninput = at; i.onchange = () => put(String(Number(i.value)));
+    return line(label, Number(now), Number(usual), () => put(usual), el('div', { className: 'slide' }, i, out));
+  };
+  const key = ({ row, label, key: now, usual }) => {
+    const b = aria(el('button', { className: 'quiet bind', textContent: keyName(now), disabled: !now, onclick: () => hear(row, label, b) }), { 'aria-label': `${label}: ${keyName(now)}` });
+    b.dataset.name = keyName(now); b.dataset.row = row;
+    return line(label, now, usual, now ? () => keysSet(row, label, null) : null, b);
+  };
+  const b = (name, go) => el('button', { className: 'quiet', textContent: name, onclick: async () => { try { await go(); } catch (e) { toast(e); } } });
+  return [
+    sec('Mouse', mouse('sensitivity', 'Mouse Speed'), mouse('aim_sensitivity', 'Speed While Aiming'), mouse('vehicle_sensitivity', 'Speed in Vehicles'), mouse('invert_y', 'Invert Up and Down')),
+    ...bound.groups.map(([name, rows]) => sec(name, ...rows.map(key))),
+    sec('All Keys', el('div', { className: 'row' }, el('div', { className: 'name' }, el('span', { textContent: 'Keys File' }), el('small', { textContent: 'Everything else the keys do. What you save there works right away, even in the game.' })),
+      el('div', { className: 'end' }, b('Open File', () => call('open', { what: 'keys' })), b('Reset All Keys', async () => {
+        if (!(await ask('Go back to the usual keys?\n\nYour keys and mouse speeds are kept in truekeys-old.ini, in the keyboard folder.'))) return;
+        await call('keys_reset'); await keysRead(); toast('The usual keys are back.', true);
+      })))),
+  ];
+}
+
+// ---- mods: Kerosene, and what else is in the mods folder ----
+let mods = null, kerosene = null, busy = '';
+async function modsRead() {
+  mods = await call('mods_read'); draw();
+  // (Once, and only as the launcher's own updates are.)
+  if (mods.installed && mods.version && !kerosene && get('@check_updates') === 'on') { kerosene = await call('mods_newest').catch(() => null); draw(); }
+}
+// (`go` is given time, and what it says while it works is on the button.)
+async function modsDo(says, go) {
+  busy = says; draw();
+  try { await writing; await go(); } catch (e) { toast(e); }
+  busy = ''; await modsRead().catch(toast);
+}
+async function keroseneInstall() {
+  const first = !mods.installed;
+  if (!(await ask(`${first ? 'Install Kerosene' : 'Put the newest Kerosene in place'}?\n\nIt is downloaded from its page on GitHub, and your saves are backed up first.${first ? '' : ' Your Kerosene settings stay.'}\n\nWhile you play, Kerosene asks GitHub and its own website for updates and a list of known bad files. You can turn that off in its menu, in Settings, Advanced.`))) return;
+  await modsDo(first ? 'Installing…' : 'Updating…', async () => {
+    await call('mods_install'); kerosene = null;
+    if (first) { save({ '@mods': 'on' }, false); await writing; }
+    toast(first ? 'Kerosene is installed. F7 opens its menu in the game.' : 'Kerosene is up to date.', true);
+  });
+}
+async function keroseneRemove() {
+  if (!(await ask('Remove Kerosene?\n\nIts settings and your other mods stay in the mods folder.'))) return;
+  await modsDo('Removing…', async () => { await call('mods_remove'); toast('Kerosene is removed.', true); });
+}
+function modsPage() {
+  if (!mods) return [];
+  const line = (name, text, ...end) => el('div', { className: 'row' }, el('div', { className: 'name' }, el('span', { textContent: name }), text ? el('small', { textContent: text }) : null), el('div', { className: 'buttons' }, ...end));
+  const b = (name, go) => el('button', { className: 'quiet', textContent: name, disabled: !!busy, onclick: async () => { try { await go(); } catch (e) { toast(e); } } });
+  const group = (name, ...rows) => el('section', { className: 'group' }, el('h3', { textContent: name }), el('div', { className: 'rows' }, ...rows));
+  const old = kerosene && mods.version && kerosene !== mods.version;
+  const at = !mods.installed ? 'A menu for story mode: vehicles, weapons, teleport, weather, outfits and more. Free, by ACDevkit.'
+    : `${mods.version ? `Version ${mods.version}. ` : ''}${old ? `Version ${kerosene} is ready. ` : ''}F7 opens its menu in the game, or RB and D-Pad Left on a controller.`;
+  const flip = ([name, on]) => aria(el('button', { className: 'sw', disabled: !!busy, onclick: () => modsDo(' ', () => call('mods_switch', { name, on: !on })) }), { role: 'switch', 'aria-label': name, 'aria-checked': on });
+  return [
+    group('Kerosene', line('Kerosene', at, ...(busy.trim() ? [b(busy, () => {})] : mods.installed ? [b(old ? 'Update' : 'Reinstall', keroseneInstall), b('Remove', keroseneRemove)] : [b('Install', keroseneInstall)]), b('Website', () => call('open', { what: 'kerosene' })))),
+    group('Other Mods', ...mods.others.map((m) => line(m[0], '', flip(m))),
+      line('Mods Folder', mods.hook ? 'Put .asi mods here. They load with Kerosene.' : 'Install Kerosene first. It brings what loads .asi mods.', b('Open Folder', () => call('open', { what: 'mods' })))),
+  ];
+}
+
+async function prepare() {
+  if (info.problem) return toast(info.problem);
+  if (!(await ask(`Build the shaders now?\n\nThe game opens. ${info.keyboard ? '' : 'Press the button on its start screen, then wait. '}When the shaders are ready, it closes by itself.\n\nThe first time can take 10 minutes or more. Later it is quick.`))) return;
+  await writing;
+  await call('shaders_prepare');
+  info.running = true; info.last = null; draw();
+}
+async function clearShaders() {
+  if (!(await ask('Delete the shader cache?\n\nThe game builds its shaders again, so the next start is as slow as the first one. Saves and settings stay.'))) return;
+  await call('shaders_clear');
+  sizes = await call('sizes'); draw();
+  toast('The shader cache is cleared.', true);
 }
 async function fixStutter() {
   if (await ask("Only needed if the game stutters every few seconds.\n\nThis sets NVIDIA's shader heap for cnf.exe to 1024 MB in the driver's profiles. Windows will ask for admin rights.")) await call('fix_stutter');
@@ -196,7 +336,7 @@ $('update').onclick = update;
 
 // Once: the tabs and the presets.
 const tabs = TABS.map(([id, name, groups]) => {
-  const t = aria(el('button', { textContent: name, className: id === 'advanced' ? 'late' : '', onclick: () => go(id) }, groups.length ? el('i') : null), { role: 'tab' });
+  const t = aria(el('button', { textContent: name, onclick: () => go(id) }, groups.length ? el('i') : null), { role: 'tab' });
   t.sync = (on) => { t.setAttribute('aria-selected', on); t.tabIndex = id === page ? 0 : -1; t.classList.toggle('has', groups.some((g) => g[1].some(changed))); };
   return t;
 });
@@ -205,6 +345,7 @@ const presets = Object.keys(PRESETS).map((n) => el('button', { textContent: n, o
 $('presets').append(...presets);
 
 let there = null, word = ''; // (word: what Play is doing before the game is there)
+const mineOf = (id) => keys(PAGES.find((x) => x[0] === id)).filter((k) => changed(k) && k !== '@keyboard');
 function draw(way = 0) {
   const q = $('search').value.trim().toLowerCase(), only = $('only').checked, list = $('list');
   const all = Object.keys(CATALOG).filter(changed);
@@ -218,25 +359,35 @@ function draw(way = 0) {
   const p = PAGES.find((x) => x[0] === page);
   let groups = [], mine = [];
   if (q || only) {
-    for (const [, name, gs] of PAGES) for (const [g, ks] of gs) {
-      const hit = ks.filter((k) => fits(k, g, name));
+    for (const [, name, gs] of PAGES) for (const [g, ks, part = ''] of gs) {
+      const hit = ks.filter((k) => fits(k, g, `${name} ${part}`));
       if (hit.length) groups.push([hit.some(named) ? 0 : 1, `${name}: ${g}`, hit]);
     }
     groups = groups.sort((a, b) => a[0] - b[0]).map(([, g, ks]) => [g, ks]);
-  } else if (p) { groups = p[2]; mine = keys(p).filter(changed); }
+  } else if (p) { groups = p[2]; mine = mineOf(page); }
   // The rows are made anew only when other ones are to be shown.
-  const game = page === 'game' && !q && !only, want = JSON.stringify([game ? [info.game, info.root, info.stutter, info.players, sizes, newer] : 0, groups, !!q]);
+  const game = page === 'game' && !q && !only, keyed = page === 'controls' && !q && !only, modded = page === 'mods' && !q && !only, want = JSON.stringify([keyed ? bound : modded ? [mods, kerosene, busy] : game ? [info.game, info.root, info.stutter, info.players, sizes, newer] : 0, groups, !!q]);
   if (want !== there) {
-    const top = list.scrollTop, held = list.contains(document.activeElement) ? document.activeElement.closest('.row')?.dataset.key : null;
-    there = want;
-    let out = groups.map(([g, ks]) => group(g, ks));
+    const top = list.scrollTop, held = list.contains(document.activeElement) ? document.activeElement.closest('.row')?.dataset.key : null, label = list.contains(document.activeElement) ? document.activeElement.ariaLabel?.split(':')[0] : null;
+    there = want; hearing = null;
+    // (A tab of several parts: a heading for each, and buttons that go there.)
+    const parts = q || only ? [] : [...new Set(groups.map((g) => g[2]).filter(Boolean))], heads = parts.map((t) => aria(el('h2', { className: 'part', textContent: t }), { 'data-part': t }));
+    let out = groups.flatMap(([g, ks, part], i) => [...(part && !(q || only) && groups[i - 1]?.[2] !== part ? [heads[parts.indexOf(part)]] : []), group(g, ks)]);
     if (game) out = [...out, ...gamePage()];
+    else if (keyed) out = [...out, ...keysPage()];
+    else if (modded) out = [...out, ...modsPage()];
     else if (!out.length) out = [el('p', { className: 'none', textContent: q ? 'No setting matches.' : 'Every setting is at its default.' })];
-    if (!game && !q && !only) out.push(el('button', { id: 'resettab', className: 'quiet', textContent: `Reset ${p[1]} Tab`, onclick: () => save(Object.fromEntries(keys(PAGES.find((x) => x[0] === page)).filter(changed).map((k) => [k, CATALOG[k].d]))) }));
+    // (The keys have a reset of their own, so this one stands before them.)
+    if (!game && !modded && !q && !only) {
+      const last = heads.find((h) => h.textContent === 'Keyboard and Mouse'), reset = el('button', { id: 'resettab', className: 'quiet', textContent: `Reset ${keyed ? 'Controller Settings' : `${p[1]} Tab`}`, onclick: () => save(Object.fromEntries(mineOf(page).map((k) => [k, CATALOG[k].d]))) });
+      out.splice(last ? out.indexOf(last) : out.length, 0, reset);
+    }
+    if (parts.length > 1) out.unshift(aria(el('nav', { className: 'jump' }, ...parts.map((t, i) => el('button', { className: 'quiet', textContent: t, onclick: () => heads[i].scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }))), { 'aria-label': 'Parts of This Tab' }));
     list.replaceChildren(...out);
     list.scrollTop = way ? 0 : top;
     if (way) { list.style.setProperty('--way', way * 18 + 'px'); list.classList.remove('enter'); list.offsetWidth; list.classList.add('enter'); }
     else list.classList.remove('enter');
+    if (keyed && label && !held) [...list.querySelectorAll('[aria-label]')].find((e) => e.ariaLabel.split(':')[0] === label)?.focus({ preventScroll: true });
     if (held) document.querySelector(`.row[data-key="${held}"]`)?.querySelector('[aria-checked=true], .sw, input, select')?.focus({ preventScroll: true });
   }
   list.querySelectorAll('.row[data-key]').forEach((r) => r.sync());
@@ -269,6 +420,8 @@ function go(id) {
   page = id; told = null;
   $('search').value = ''; $('only').checked = false;
   draw(way);
+  if (id === 'controls' && info.keyboard) keysRead().catch(toast);
+  if (id === 'mods') modsRead().catch(toast);
   if (id === 'game') call('sizes').then((s) => { sizes = s; if (page === 'game') draw(); });
 }
 
@@ -283,6 +436,43 @@ function ask(text) {
   const d = $('ask');
   d.querySelector('p').textContent = text; d.returnValue = 'no'; d.showModal();
   return new Promise((done) => { d.onclose = () => done(d.returnValue === 'yes'); });
+}
+
+// ---- release notes: as on GitHub, but only what is new. Their text is only ever put in as text. ----
+const inline = (text) => text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').split(/(\*\*.+?\*\*|`[^`]+`)/).filter(Boolean)
+  .map((t) => (/^\*\*.+\*\*$/.test(t) ? el('b', {}, ...inline(t.slice(2, -2))) : /^`.+`$/.test(t) ? el('code', { textContent: t.slice(1, -1) }) : t));
+function written(text) {
+  const out = [];
+  // (What stands before the first heading is a picture and links; how to install is no news to someone who reads it here.)
+  for (const part of text.replace(/\r/g, '').split(/^## /m).slice(1)) {
+    const [name, ...rest] = part.split('\n');
+    if (/^(Get Started|About This Download)\s*$/.test(name)) continue;
+    out.push(el('h4', {}, ...inline(name)));
+    for (const block of rest.join('\n').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)) {
+      const lines = block.split('\n'), item = /^(?:[-*]|\d+\.) /;
+      if (item.test(block)) {
+        const items = lines.reduce((all, l) => { if (item.test(l)) all.push(l.replace(item, '')); else all[all.length - 1] += ` ${l.trim()}`; return all; }, []);
+        out.push(el(/^\d/.test(block) ? 'ol' : 'ul', {}, ...items.map((t) => el('li', {}, ...inline(t)))));
+      } else if (/^\|/.test(block)) {
+        const rows = lines.filter((l) => !/^[|\s:-]+$/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
+        out.push(el('table', {}, ...rows.map((r, i) => el('tr', {}, ...r.map((c) => el(i ? 'td' : 'th', {}, ...inline(c)))))));
+      } else out.push(el('p', {}, ...inline(lines.map((l) => l.replace(/^(> ?|#+ )/, '').trim()).join(' '))));
+    }
+  }
+  return out;
+}
+async function news() {
+  const say = (t) => $('notes').replaceChildren(el('p', { textContent: t }));
+  say('Loading…'); $('news').showModal();
+  try {
+    const all = await call('release_notes');
+    if (!all.length) return say('There are no release notes yet.');
+    $('notes').replaceChildren(...all.map(([version, day, text]) => {
+      const mine = short(version) === short(info.version), on = new Date(day);
+      return el('section', {}, el('h3', {}, `Version ${short(version)}`, mine ? el('em', { textContent: 'Installed' }) : null, isNaN(on) ? null : el('small', { textContent: on.toLocaleDateString('en-US', { dateStyle: 'long' }) })), ...written(text));
+    }));
+    $('notes').scrollTop = 0;
+  } catch (e) { say(String(e)); }
 }
 
 // ---- day, night and New Year's: the player's choice, kept in the play folder's webview data ----
@@ -406,6 +596,6 @@ addEventListener('resize', () => {
 T.event.listen('game', () => reload());
 T.event.listen('note', (e) => { word = e.payload; if (info.running) draw(); });
 // The game's own menu may have changed the file meanwhile. An open list or a slider in use is not drawn over.
-addEventListener('focus', () => writing.then(() => { if (!document.activeElement?.matches('select, input[type=range]')) reload(); }));
+addEventListener('focus', () => writing.then(() => { if (!document.activeElement?.matches('select, input[type=range]')) { reload(); if (page === 'controls' && info.keyboard) keysRead().catch(toast); if (page === 'mods' && !busy) modsRead().catch(toast); } }));
 setInterval(async () => { const r = await call('running').catch(() => info.running); if (r !== info.running) reload(); }, 3000);
 reload().then(() => { if (get('@check_updates') === 'on') look().catch(() => {}); });

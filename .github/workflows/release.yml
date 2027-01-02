@@ -1,0 +1,44 @@
+name: Release
+
+# A tag such as v1.1 makes one release for Windows and Linux, once everything has passed on both.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows
+    uses: ./.github/workflows/windows.yml
+
+  linux:
+    name: Linux
+    uses: ./.github/workflows/linux.yml
+
+  release:
+    name: Publish
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: cnf-launcher-windows
+      - uses: actions/download-artifact@v8
+        with:
+          name: cnf-launcher-linux
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            cnf-launcher.exe
+            cnf-launcher-linux-x64.tar.gz
+      - run: bash .github/publish.sh "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

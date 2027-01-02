@@ -1,12 +1,12 @@
 name: Linux
 
-# A tag such as linux-v1.0 makes a Linux release, once everything here has passed.
+# release.yml runs this too, before it publishes anything.
 on:
   push:
     branches: ['**']
-    tags: ['linux-v*']
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb openbox xdotool fonts-noto-core
+      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb x11-xserver-utils openbox xdotool fonts-noto-core
       - uses: actions/download-artifact@v8
         with:
           name: cnf-launcher-linux
@@ -63,7 +63,7 @@ jobs:
         with:
           node-version: 24
       - run: |
-          sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb openbox mingw-w64
+          sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb x11-xserver-utils openbox mingw-w64
           rustup target add x86_64-pc-windows-gnu
           rustc tests/stand-in.rs --target x86_64-pc-windows-gnu -o stand-in.exe
       - uses: actions/download-artifact@v8
@@ -77,30 +77,3 @@ jobs:
         with:
           name: pictures-proton
           path: tests/out
-
-  linux-release:
-    name: Linux Release
-    if: startsWith(github.ref, 'refs/tags/linux-v')
-    needs: [linux, linux-window, linux-proton]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: cnf-launcher-linux
-      - uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: cnf-launcher-linux-x64.tar.gz
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            cat docs/release-notes-linux.md
-            printf '\nSHA-256: `%s`\n' "$(sha256sum cnf-launcher-linux-x64.tar.gz | cut -d' ' -f1)"
-          } > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" cnf-launcher-linux-x64.tar.gz --verify-tag --latest=false --title "CNF Launcher ${GITHUB_REF_NAME#linux-v} for Linux" --notes-file "$RUNNER_TEMP/notes.md"

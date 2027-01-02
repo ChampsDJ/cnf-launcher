@@ -1,0 +1,13 @@
+[package]
+name = "cnf-keyboard"
+version = "0.1.0"
+edition = "2024"
+description = "Puts TrueKeys' keyboard and mouse controls into a game that CNF runs"
+license = "GPL-3.0-only"
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+truekeys-runtime = { path = "../truekeys/crates/runtime" }

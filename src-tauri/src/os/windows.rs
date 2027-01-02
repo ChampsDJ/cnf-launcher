@@ -11,8 +11,6 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub const LINE: &str = "\r\n";
 /// The launcher in a release.
 pub const ASSET: &str = "cnf-launcher.exe";
-/// What a release for this system is tagged with, before its version.
-pub const TAG: &str = "v";
 
 pub fn prepare() {}
 
@@ -26,16 +24,23 @@ pub fn tool(name: &str) -> Command {
 
 /// Whether a cnf.exe runs, of this folder or another: two at once would share the same saves.
 pub fn cnf_runs() -> bool {
+    !cnf_ids().is_empty()
+}
+
+/// Every cnf.exe that runs.
+pub fn cnf_ids() -> Vec<u32> {
     use windows::Win32::System::Diagnostics::ToolHelp::*;
     // SAFETY: a snapshot walked with its size set, and closed.
     unsafe {
-        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return false };
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return Vec::new() };
         let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
         let mut ok = Process32FirstW(snap, &mut e).is_ok();
-        let mut found = false;
-        while ok && !found {
+        let mut found = Vec::new();
+        while ok {
             let end = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
-            found = String::from_utf16_lossy(&e.szExeFile[..end]).eq_ignore_ascii_case("cnf.exe");
+            if String::from_utf16_lossy(&e.szExeFile[..end]).eq_ignore_ascii_case("cnf.exe") {
+                found.push(e.th32ProcessID);
+            }
             ok = Process32NextW(snap, &mut e).is_ok();
         }
         let _ = CloseHandle(snap);
@@ -72,6 +77,33 @@ pub fn until_it_starts(_: &mut Child, _: &Path, _: impl Fn(&str)) -> Option<Stri
 }
 
 pub fn tidy() {}
+
+/// Asks cnf to close, as its window's X does. False: there is no window to ask.
+pub fn close(child: &Child) -> bool {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE};
+    use windows::core::BOOL;
+    struct Asked {
+        of: u32,
+        any: bool,
+    }
+    extern "system" fn each(w: HWND, to: LPARAM) -> BOOL {
+        // SAFETY: what `close` gave, for as long as EnumWindows runs.
+        unsafe {
+            let a = &mut *(to.0 as *mut Asked);
+            let mut of = 0;
+            GetWindowThreadProcessId(w, Some(&mut of));
+            if of == a.of && IsWindowVisible(w).as_bool() {
+                a.any |= PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok();
+            }
+        }
+        true.into()
+    }
+    let mut a = Asked { of: child.id(), any: false };
+    // SAFETY: `a` outlives the call.
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut a as isize)) };
+    a.any
+}
 
 /// Opens a folder, or a page in the browser.
 pub fn show(what: &str) -> Result<(), String> {

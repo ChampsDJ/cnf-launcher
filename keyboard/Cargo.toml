@@ -1,0 +1,13 @@
+# The keyboard and mouse add-on. The launcher's build.rs builds it and puts it into the launcher.
+[workspace]
+resolver = "2"
+members = ["addon", "truekeys/crates/host", "truekeys/crates/controls", "truekeys/crates/runtime"]
+
+[workspace.package]
+publish = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+panic = "abort"

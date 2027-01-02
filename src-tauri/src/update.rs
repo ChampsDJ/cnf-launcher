@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 const RELEASES: &str = "https://api.github.com/repos/ChampsDJ/cnf-launcher/releases?per_page=50";
 const FILES: &str = "https://github.com/ChampsDJ/cnf-launcher/releases/download/";
-pub const NEWS: &str = "https://github.com/ChampsDJ/cnf-launcher/releases";
 
 #[derive(Debug, PartialEq)]
 pub struct Release {
@@ -16,10 +15,14 @@ pub struct Release {
     sha256: String,
 }
 
-/// Where to ask: (the releases, what its files' addresses begin with, curl's rule for both). The tests have a place of their own,
-/// which can only be on this PC.
+/// The tests have a place of their own to ask, which can only be on this PC.
+pub fn test_place() -> Option<String> {
+    std::env::var("CNF_LAUNCHER_UPDATES").ok().filter(|u| u.starts_with("http://127.0.0.1:"))
+}
+
+/// Where to ask: (the releases, what its files' addresses begin with, curl's rule for both).
 fn place() -> (String, String, &'static str) {
-    match std::env::var("CNF_LAUNCHER_UPDATES").ok().filter(|u| u.starts_with("http://127.0.0.1:")) {
+    match test_place() {
         Some(u) => (format!("{u}releases"), u, "=http"),
         None => (RELEASES.into(), FILES.into(), "=https"),
     }
@@ -37,17 +40,17 @@ fn numbers(v: &str) -> Option<[u32; 3]> {
     Some(n)
 }
 
-/// The newest of GitHub's releases for this system, if it is newer than this launcher. Windows and Linux have releases of their own
-/// (v1.0 and linux-v1.0); one without this system's file is not for it. Linux is offered pre-releases too, as it starts out as one.
-fn release(said: &str, files: &str) -> Result<Option<Release>, String> {
+/// The newest of GitHub's releases with this system's file (`asset`), if it is newer than this launcher. Windows and Linux share a
+/// release, such as v1.1. (Up to 1.0.1 each had its own, and Linux launchers that old only look for tags such as linux-v1.0.)
+fn release(said: &str, files: &str, asset: &str) -> Result<Option<Release>, String> {
     let odd = || "GitHub gave an answer the launcher doesn't understand.".to_owned();
     let all: Vec<Value> = serde_json::from_str(said).map_err(|_| odd())?;
     let ours = all.iter().filter_map(|r| {
-        if r["draft"] == true || (cfg!(windows) && r["prerelease"] == true) {
+        if r["draft"] == true || r["prerelease"] == true {
             return None;
         }
-        let version = r["tag_name"].as_str()?.strip_prefix(os::TAG)?;
-        let file = r["assets"].as_array()?.iter().find(|f| f["name"] == os::ASSET)?;
+        let version = r["tag_name"].as_str()?.strip_prefix('v')?;
+        let file = r["assets"].as_array()?.iter().find(|f| f["name"] == asset)?;
         Some((numbers(version)?, version, file))
     });
     let Some((newest, version, file)) = ours.max_by_key(|r| r.0) else { return Ok(None) };
@@ -59,7 +62,7 @@ fn release(said: &str, files: &str) -> Result<Option<Release>, String> {
     Ok(Some(Release { version: version.to_owned(), url, sha256 }))
 }
 
-fn curl(url: &str, rule: &str, more: &[&str]) -> Result<Vec<u8>, String> {
+pub fn curl(url: &str, rule: &str, more: &[&str]) -> Result<Vec<u8>, String> {
     let mut c = os::tool("curl");
     c.args(["--fail", "--silent", "--show-error", "--location", "--proto", rule, "--user-agent", "cnf-launcher", "--connect-timeout", "15"]).args(more).arg(url);
     let out = c.output().map_err(|e| format!("curl could not be started: {e}"))?;
@@ -68,7 +71,28 @@ fn curl(url: &str, rule: &str, more: &[&str]) -> Result<Vec<u8>, String> {
 
 pub fn find() -> Result<Option<Release>, String> {
     let (releases, files, rule) = place();
-    release(&String::from_utf8_lossy(&curl(&releases, rule, &["--max-time", "30"])?), &files)
+    release(&String::from_utf8_lossy(&curl(&releases, rule, &["--max-time", "30"])?), &files, os::ASSET)
+}
+
+/// What GitHub says about each release with this system's file, newest first: (version, day, text). (Up to 1.0.1 Linux had its own.)
+fn notes(said: &str, asset: &str) -> Result<Vec<(String, String, String)>, String> {
+    let all: Vec<Value> = serde_json::from_str(said).map_err(|_| "GitHub gave an answer the launcher doesn't understand.".to_owned())?;
+    let mut ours: Vec<_> = all.iter().filter_map(|r| {
+        if r["draft"] == true || r["prerelease"] == true || !r["assets"].as_array()?.iter().any(|f| f["name"] == asset) {
+            return None;
+        }
+        let tag = r["tag_name"].as_str()?;
+        let version = tag.strip_prefix("linux-").unwrap_or(tag).strip_prefix('v')?;
+        let day = r["published_at"].as_str().unwrap_or_default();
+        Some((numbers(version)?, (version.to_owned(), day.to_owned(), r["body"].as_str().unwrap_or_default().to_owned())))
+    }).collect();
+    ours.sort_by_key(|r| std::cmp::Reverse(r.0));
+    Ok(ours.into_iter().map(|r| r.1).collect())
+}
+
+pub fn news() -> Result<Vec<(String, String, String)>, String> {
+    let (releases, _, rule) = place();
+    notes(&String::from_utf8_lossy(&curl(&releases, rule, &["--max-time", "30"])?), os::ASSET)
 }
 
 /// The launcher before the last update, until the new one has opened.
@@ -87,14 +111,17 @@ pub fn install(exe: &Path) -> Result<Option<String>, String> {
     done.map(|_| Some(r.version))
 }
 
+/// Downloads a file of a release on GitHub, which must be the one GitHub gave the SHA-256 of.
+pub fn download(url: &str, sha256: &str, file: &Path) -> Result<(), String> {
+    curl(url, place().2, &["--max-time", "900", "--max-filesize", "200000000", "--output", &file.to_string_lossy()])?;
+    let bytes = std::fs::read(file).map_err(|e| format!("The download could not be read: {e}"))?;
+    let is: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if is == sha256 { Ok(()) } else { Err("The download isn't the file GitHub describes, so it wasn't used. Try again later.".into()) }
+}
+
 fn fetch(r: &Release, part: &Path) -> Result<PathBuf, String> {
     let file = part.join(os::ASSET);
-    curl(&r.url, place().2, &["--max-time", "900", "--max-filesize", "200000000", "--output", &file.to_string_lossy()])?;
-    let bytes = std::fs::read(&file).map_err(|e| format!("The download could not be read: {e}"))?;
-    let is: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
-    if is != r.sha256 {
-        return Err("The download isn't the file GitHub describes, so it wasn't used. Try again later.".into());
-    }
+    download(&r.url, &r.sha256, &file)?;
     if !os::ASSET.ends_with(".tar.gz") {
         return Ok(file);
     }
@@ -139,32 +166,60 @@ pub fn tidy(exe: &Path) {
 mod tests {
     use super::*;
 
-    fn said(tag: &str, name: &str, url: &str, digest: &str) -> Value {
-        serde_json::json!({ "tag_name": tag, "assets": [{ "name": "other", "browser_download_url": "x" }, { "name": name, "browser_download_url": url, "digest": digest }] })
+    const WINDOWS: &str = "cnf-launcher.exe";
+    const LINUX: &str = "cnf-launcher-linux-x64.tar.gz";
+
+    /// A release with these files, each with an address and a digest of its own.
+    fn said(tag: &str, files: &[&str]) -> Value {
+        let files: Vec<Value> = files.iter().map(|f| serde_json::json!({ "name": f, "browser_download_url": format!("{FILES}{tag}/{f}"), "digest": sum(f) })).collect();
+        serde_json::json!({ "tag_name": tag, "assets": files })
+    }
+
+    fn sum(file: &str) -> String {
+        format!("sha256:{}", if file == WINDOWS { "A" } else { "B" }.repeat(64))
     }
 
     #[test]
-    fn only_a_newer_release_for_this_system_is_taken() {
-        let (url, sum) = (format!("{FILES}x/{}", os::ASSET), format!("sha256:{}", "A".repeat(64)));
-        let good = |v: &str| said(&format!("{}{v}", os::TAG), os::ASSET, &url, &sum);
-        let ask = |all: &[Value]| release(&Value::from(all).to_string(), FILES);
-        // The newest one wins, in whatever order they come, and the other system's count for nothing.
-        let r = ask(&[said("other-v99.0", "another", &url, &sum), good("9.1"), good("9.10"), good("1.0"), good("9.9.9")]).unwrap().unwrap();
-        assert_eq!((r.version.as_str(), r.sha256), ("9.10", "a".repeat(64)));
-        let mut draft = good("9.1");
-        draft["draft"] = true.into();
-        for none in [good("1.0"), good("0.9.9"), good(env!("CARGO_PKG_VERSION")), good("newest"), good("9.1.0.1"), said(&format!("{}9.1", os::TAG), "another", &url, &sum), draft] {
-            assert_eq!(ask(&[none.clone()]), Ok(None), "{none}");
+    fn each_system_takes_its_own_file_from_a_newer_release() {
+        assert!([WINDOWS, LINUX].contains(&os::ASSET));
+        for (mine, other) in [(WINDOWS, LINUX), (LINUX, WINDOWS)] {
+            let ask = |all: &[Value]| release(&Value::from(all).to_string(), FILES, mine);
+            let both = |v: &str| said(&format!("v{v}"), &[other, mine]);
+            // The newest one wins, in whatever order they come. One without this system's file, or with a tag of the old kind, counts for nothing.
+            let r = ask(&[said("v99.0", &[other]), said("linux-v98.0", &[LINUX]), both("9.1"), both("9.10"), both("1.0"), both("9.9.9")]).unwrap().unwrap();
+            assert_eq!((r.version.as_str(), r.url, r.sha256), ("9.10", format!("{FILES}v9.10/{mine}"), sum(mine)[7..].to_lowercase()));
+            let (mut draft, mut early) = (both("9.1"), both("9.1"));
+            draft["draft"] = true.into();
+            early["prerelease"] = true.into();
+            for none in [both("1.0"), both("0.9.9"), both(env!("CARGO_PKG_VERSION")), both("newest"), both("9.1.0.1"), said("v9.1", &[other]), said("v9.1", &[]), draft, early] {
+                assert_eq!(ask(&[none.clone()]), Ok(None), "{none}");
+            }
+            for (key, odd) in [("browser_download_url", "https://example.com/cnf-launcher.exe"), ("digest", ""), ("digest", "sha256:12")] {
+                let mut r = both("9.1");
+                r["assets"][1][key] = odd.into();
+                assert!(ask(&[r]).is_err(), "{key} {odd}");
+            }
+            assert_eq!(ask(&[]), Ok(None));
         }
-        let mut early = good("9.1");
-        early["prerelease"] = true.into();
-        assert_eq!(ask(&[early]).unwrap().is_some(), cfg!(not(windows)));
-        for (url, sum) in [("https://example.com/cnf-launcher.exe", sum.as_str()), (&url, ""), (&url, "sha256:12")] {
-            assert!(ask(&[said(&format!("{}9.1", os::TAG), os::ASSET, url, sum)]).is_err(), "{url} {sum}");
-        }
-        assert_eq!(ask(&[]), Ok(None));
-        assert!(release("<html>", FILES).is_err() && release("{}", FILES).is_err());
+        assert!(release("<html>", FILES, WINDOWS).is_err() && release("{}", FILES, WINDOWS).is_err());
         assert!(numbers("1.10") > numbers("1.9.9") && numbers("2") > numbers("1.99"));
+    }
+
+    #[test]
+    fn notes_are_this_systems_newest_first() {
+        let with = |tag: &str, file: &str, key: &str, v: Value| {
+            let mut r = said(tag, &[file]);
+            r["published_at"] = "2027-01-02T02:02:17Z".into();
+            r["body"] = tag.into();
+            r[key] = v;
+            r
+        };
+        let all = Value::from(vec![with("v1.0", WINDOWS, "x", 1.into()), with("linux-v1.0", LINUX, "x", 1.into()), with("v1.10", WINDOWS, "body", Value::Null), with("v1.9", WINDOWS, "x", 1.into()), with("v3.0", WINDOWS, "draft", true.into()), with("v2.0", WINDOWS, "prerelease", true.into()), with("odd", WINDOWS, "x", 1.into())]).to_string();
+        let got = |asset| notes(&all, asset).unwrap().into_iter().map(|(v, d, t)| { assert!(d.starts_with("2027")); (v, t) }).collect::<Vec<_>>();
+        let say = |v: &str, t: &str| (v.to_owned(), t.to_owned());
+        assert_eq!(got(WINDOWS), [say("1.10", ""), say("1.9", "v1.9"), say("1.0", "v1.0")]);
+        assert_eq!(got(LINUX), [say("1.0", "linux-v1.0")]);
+        assert!(notes("<html>", WINDOWS).is_err());
     }
 
     #[test]

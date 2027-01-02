@@ -17,8 +17,8 @@ const exe = path.join(base, linux ? 'cnf-launcher' : 'cnf-launcher.exe'); fs.cop
 const cnfFolder = linux ? path.join(base, 'appdata/cnf/prefix/pfx/drive_c/users/steamuser/AppData/Local/cnf') : path.join(base, 'appdata/cnf'), gameTxt = linux ? path.join(base, 'appdata/cnf/game.txt') : at('data/game.txt');
 
 // What stands in for GitHub: no release at first.
-let releases = [], file = Buffer.alloc(0);
-const hub = http.createServer((q, a) => { if (q.url === '/releases') a.end(JSON.stringify(releases)); else if (q.url === '/file') a.end(file); else { a.statusCode = 404; a.end(); } });
+let releases = [], file = Buffer.alloc(0), kero = {}, keroZip = Buffer.alloc(0);
+const hub = http.createServer((q, a) => { if (q.url === '/releases') a.end(JSON.stringify(releases)); else if (q.url === '/file') a.end(file); else if (q.url === '/kerosene') a.end(JSON.stringify(kero)); else if (q.url === '/kerosene.zip') a.end(keroZip); else { a.statusCode = 404; a.end(); } });
 await new Promise((r) => hub.listen(0, '127.0.0.1', r));
 const port = 9377, here2 = `http://127.0.0.1:${hub.address().port}/`;
 const env = { ...process.env, CNF_LAUNCHER_ROOT: root, CNF_LAUNCHER_UPDATES: here2, ...(linux ? { XDG_DATA_HOME: path.join(base, 'appdata'), TAURI_WEBVIEW_AUTOMATION: 'true' } : { LOCALAPPDATA: path.join(base, 'appdata'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }) };
@@ -33,7 +33,7 @@ process.on('unhandledRejection', (e) => { console.log('FAIL', e); end(1); });
 setTimeout(() => { console.log('FAIL took too long'); end(1); }, 12 * 60_000).unref();
 
 // The launcher's page: through the browser's own tools on Windows, through WebDriver on Linux.
-let js, shot, size;
+let js, shot, size, cdp;
 if (linux) {
   const ask = async (way, what, body) => { const r = await (await fetch(`http://127.0.0.1:${port}${way}`, { method: what, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })).json(); if (r.value?.error) throw new Error(`${way}: ${r.value.error} ${r.value.message}`); return r.value; };
   let session; for (let i = 0; i < 40 && !session; i++) { await sleep(500); try { session = (await ask('/session', 'POST', { capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary: exe, args: [] } } } })).sessionId; } catch (e) { if (i === 39 || !/fetch failed/.test(e)) { console.log('FAIL the launcher did not open.', e); await end(1); } } }
@@ -55,7 +55,7 @@ if (linux) {
   const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; });
   let id = 0; const wait = {};
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) wait[d.id](d); else if (/exceptionThrown|entryAdded/.test(d.method)) problems.push(JSON.stringify(d.params).slice(0, 400)); };
-  const cdp = (method, params = {}) => new Promise((r) => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
+  cdp = (method, params = {}) => new Promise((r) => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
   js = async (s) => { const r = await cdp('Runtime.evaluate', { expression: s, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(`${s.slice(0, 90)} -> ${r.result.exceptionDetails.exception?.description}`); return r.result.result.value; };
   shot = async (n) => fs.writeFileSync(path.join(out, `${n}.png`), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
   size = (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -72,7 +72,7 @@ for(const s of ['#sky','#who','#desk','#play','#search','#version','#win','#abou
 for(const e of document.querySelectorAll('#desk, #presets button, #play, #tabs, #list, #about, header'))if(e.scrollWidth>e.clientWidth+1)o.push((e.id||e.className)+' too narrow');
 if(R(q('#sky')).right>R(q('#whonow')).left)o.push('theme switch over the player');
 for(const e of document.querySelectorAll('.row'))for(const c of e.querySelectorAll('*')){const r=R(c),b=R(e);if(r.width&&(r.right>b.right+1||r.left<b.left-1||r.bottom>b.bottom+1||r.top<b.top-1)){o.push(e.dataset.key+' sticks out');break;}}
-const t=[...document.querySelectorAll('#tabs button')];for(let i=1;i<t.length;i++)if(R(t[i]).left<R(t[i-1]).right-1)o.push('tabs overlap');
+const t=[...document.querySelectorAll('#tabs button')].filter((b)=>!b.hidden);for(let i=1;i<t.length;i++)if(R(t[i]).left<R(t[i-1]).right-1)o.push('tabs overlap');
 if(document.documentElement.scrollWidth>W||document.documentElement.scrollHeight>H)o.push('page scrolls');return o.join('; ')})()`;
 const ini = 'data/settings.ini';
 if (!real) {
@@ -91,6 +91,19 @@ for (const p of pages) {
       check(c.t === 'slider' ? Math.abs((got === 'off' ? 0 : +got) - (v === 'off' ? 0 : +v)) < 1e-6 : c.t === 'key' ? got.split(' | ')[0] === v.split(' | ')[0] && got.split(' | ')[1] === c.d.split(' | ')[1] : got === v, `${k}: wanted ${v}, file has ${got}`);
     }
   }
+}
+// ---- the screens: this PC's, two of one name, and a picked one that is gone ----
+{
+  const pick = `document.querySelector('.row[data-key="@screen"] select')`, names = () => js(`[...${pick}.options].map((o) => o.textContent)`);
+  const given = async (screens, own = '') => { await js(`(async () => { await writing; const s = await call('state'); s.screens = ${JSON.stringify(screens)}; ${own ? `s.own.push(['', 'screen', ${JSON.stringify(own)}]);` : ''} take(s); draw(); })()`); };
+  const one = (id, name, width, height) => ({ id, name, x: 0, y: 0, width, height, main: false }), two = [one('A#1', 'LG', 2560, 1440), one('B#2', 'AOC', 1920, 1080), one('C#3', 'AOC', 1920, 1080)];
+  await js(`go('display')`); check((await js('info.screens')).every((s) => s.id && s.name && s.width > 0), 'this PC\'s screens are read wrong');
+  await given(two); check(JSON.stringify(await names()) === JSON.stringify(['Main Display', 'LG (2560 × 1440)', '2: AOC (1920 × 1080)', '3: AOC (1920 × 1080)']), `the screens are shown as ${await names()}`);
+  check(await js(`${pick}.value`) === 'main', 'the main display is not the default');
+  await js(`${pick}.value = 'B#2'; ${pick}.dispatchEvent(new Event('change')); writing`); check(read('launcher.ini')['/screen'] === 'B#2', 'the picked screen is not kept');
+  for (const sky of ['day', 'night', 'party']) { await js(`document.querySelector('[data-sky=${sky}]').click()`); await sleep(200); await shot(`screens-${sky}`); } await js(`document.querySelector('[data-sky=day]').click()`);
+  await given([two[0]], 'B#2'); check((await names()).at(-1) === 'Not Connected' && await js(`${pick}.value`) === 'B#2', 'a screen that is gone is not shown as that');
+  await js(`save({ '@screen': 'main' }, false); writing`); await js('reload()');
 }
 console.log(`settings: ${Object.keys(cat).length}, values set and read back: ${values}`);
 const presets = await js('PRESETS');
@@ -190,22 +203,135 @@ if (linux && !real) {
 
 // ---- Play, with the stand-in ----
 fs.mkdirSync(path.dirname(gameTxt), { recursive: true }); fs.writeFileSync(gameTxt, at('../game/game_scarlett_master.exe')); await js('reload()');
+// (Linux: X is told of a main screen for the game if it has none, and no longer than that.)
+const x = () => (linux ? execFileSync('xrandr', ['--current'], { encoding: 'utf8' }) : ''), xWas = x(); if (linux) check(/ connected \d/.test(xWas) && (await js('info.screens')).length === 1, `X has no screen, or a main one already: ${xWas}`);
 await js(`save({ '@vram_cap': '6144', '@skip_intro': 'on' }); writing`); await js(`for (let i = 0; i < 3; i++) document.querySelector('#play').click()`);
 await until(`document.querySelector('#word').textContent === 'Running'`, 'Running is not shown');
 if (linux) await until(`document.querySelector('#status').textContent.includes('Downloading Proton')`, 'the download is not shown');
 check(await js(`!document.querySelector('#toast').classList.contains('in') || !document.querySelector('#toast').textContent.includes('already')`), 'a double click on Play is an error');
 for (let i = 0; i < (real ? 4000 : 100) && !fs.existsSync(at('bin/seen.txt')); i++) await sleep(100);
+if (linux) check(/ connected primary /.test(x()), 'X knows of no main screen during the game');
 check((await js(`call('play').then(() => '', (e) => e)`)).includes('already running'), 'could be started twice');
 check((await js(`call('backup_saves').then(() => '', (e) => e)`)).includes('Close the game first'), 'saves could be copied during the game');
 check((await js(`call('player_choose', { id: 2 }).then(() => '', (e) => e)`)).includes('Close the game first'), 'the player could be changed during the game');
 check(await js(`document.body.classList.contains('still') && document.getAnimations().filter((a) => a.playState === 'running').length === 0`), 'something is animated during the game');
 await until(`document.querySelector('#status').textContent.includes('exit code 7')`, 'the exit code is not shown', real ? 120000 : 30000);
+if (linux) { for (let i = 0; i < 50 && x() !== xWas; i++) await sleep(100); check(x() === xWas, 'X is not as it was before the game'); }
 check(text('logs/launcher-intro.txt').trim() === 'shortened' && text('bin/after.txt') === 'intro=shortened', `Skip Intro Video: ${text('logs/launcher-intro.txt').trim()}, ${text('bin/after.txt')}`);
 if (!linux || real) check(text('data/GameSave/from-cnf/save') === 'cnf', 'a save of cnf did not end up in the data folder');
 const seen = text('bin/seen.txt'); for (const s of ['game_scarlett_master.exe', 'CNF_PIPELINE_WAIT_MS=0', 'CNF_LOCAL_BUDGET_MIB=6144']) check(seen.includes(s), `cnf.exe was started without ${s}`);
 check(fs.realpathSync(cnfFolder).toLowerCase() === fs.realpathSync(at('data')).toLowerCase(), 'the folder link leads elsewhere');
 await js(`call('backup_saves')`); const b = fs.readdirSync(at('save-backups')); await js(`document.querySelector('#toast').classList.remove('in')`); check(b.length === 1 && fs.readFileSync(at('save-backups', b[0], 'one/save'), 'utf8') === 'one', 'the backup is not complete');
 console.log('play and backup: checked');
+
+if (!real) {
+  // ---- Prepare Shaders, and clearing them ----
+  const prepared = async (how) => {
+    fs.writeFileSync(at('bin/quick.txt'), how);
+    await js(`window.__told = []; T.event.listen('note', (e) => __told.push(e.payload)); go('game'); [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'Prepare Shaders').click()`);
+    check(await js(`document.querySelector('#ask').open`), 'shaders are prepared without asking'); await js(`document.querySelector('#ask [value=yes]').click()`);
+    await until(`document.querySelector('#word').textContent === 'Running'`, 'preparing is not shown');
+    await until(`document.querySelector('#word').textContent === 'Play'`, 'preparing does not end', 30000); await until(`/before all|are ready/.test(document.querySelector('#status').textContent)`, 'how preparing ended is not told');
+    return js(`[document.querySelector('#status').textContent, ...__told]`);
+  };
+  const half = await prepared('half'); check(half[0].startsWith('The game was closed before') && half.includes('Building shaders: 50%') && half.some((t) => t.startsWith('On the game')), `closed too early: ${half}`);
+  if (!linux) check(text('bin/seen.txt').includes('CNF_LAUNCHER_START=always'), 'preparing does not press the start screen');
+  const whole = await prepared('whole'); check(whole[0] === 'The shaders are ready.', `prepared: ${whole}`);
+  for (const f of ['pipelines.blobs', 'pipelines.index']) fs.writeFileSync(at('data', f), 'x'.repeat(1e6));
+  fs.writeFileSync(at('bin/pipelines.cache'), 'keep'); await js(`go('display'); go('game')`);
+  await until(`document.querySelector('#list').textContent.includes('2.0 MB. Prepare')`, 'the size of the shader cache is not shown');
+  const clear = (yes) => js(`[...document.querySelectorAll('#list button')].find((b) => b.textContent === 'Clear Shader Cache').click(); document.querySelector('#ask [value=${yes}]').click()`);
+  await clear('no'); await sleep(500); check(fs.existsSync(at('data/pipelines.blobs')), 'the shaders were cleared after a No');
+  await clear('yes'); await until(`document.querySelector('#list').textContent.includes('0.0 MB. Prepare')`, 'the shaders were not cleared');
+  check(!fs.existsSync(at('data/pipelines.blobs')) && !fs.existsSync(at('data/pipelines.index')) && text('bin/pipelines.cache') === 'keep' && fs.existsSync(at('data/GameSave/one/save')), 'clearing took too little or too much');
+  console.log('shaders: checked');
+
+  // ---- Keyboard and Mouse ----
+  if (linux) check(!(await js(`'@keyboard' in CATALOG`)) && await js(`document.querySelectorAll('.row[data-key="@keyboard"]').length`) === 0, 'Keyboard and Mouse is offered on Linux');
+  else {
+    const dll = at('bin/XINPUT1_4.dll'), once = async () => { fs.rmSync(at('bin/seen.txt')); await js(`document.querySelector('#play').click()`); await until(`document.querySelector('#word').textContent === 'Running'`, 'Play does nothing'); await until(`document.querySelector('#word').textContent === 'Play'`, 'the game does not end', 30000); await until(`/Keyboard|did not load|closed normally/.test(document.querySelector('#status').textContent)`, 'how the game ended is not told'); return js(`document.querySelector('#status').textContent`); };
+    check(!fs.existsSync(dll), 'the keyboard add-on is there without being asked for');
+    await js(`go('controls'); document.querySelector('.row[data-key="@keyboard"] .sw').click(); writing`);
+    check((await once()).includes('Keyboard and Mouse did not start'), 'a keyboard add-on that did nothing is not mentioned');
+    check(fs.existsSync(dll) && text('bin/seen.txt').includes(`CNF_LAUNCHER_KEYBOARD=${at('keyboard')}`), 'the keyboard add-on was not put in');
+    check(fs.readFileSync(at('keyboard/truekeys.ini')).equals(fs.readFileSync(path.join(here, '../keyboard/truekeys/config/truekeys.ini'))), 'the keys are not the usual ones');
+    check(text('bin/seen.txt').includes('CNF_LAUNCHER_START=0'), 'the start screen is pressed without being asked for');
+    fs.writeFileSync(at('keyboard/truekeys.ini'), 'mine'); await js(`save({ '@keyboard': 'off', '@skip_start': 'on' }); writing`);
+    check(await once() === 'The game closed normally.' && fs.existsSync(dll) && /KEYBOARD=(\r?\n|$)/.test(text('bin/seen.txt')) && text('bin/seen.txt').includes('CNF_LAUNCHER_START=1'), 'the start screen alone is not pressed');
+    await js(`save({ '@skip_start': 'off' }); writing`);
+    check(await once() === 'The game closed normally.' && !fs.existsSync(dll) && text('keyboard/truekeys.ini') === 'mine', 'turned off, the keyboard add-on stayed or the keys went');
+    console.log('keyboard: checked');
+
+    // ---- its keys: a click on one, then the new one ----
+    const usual = fs.readFileSync(path.join(here, '../keyboard/truekeys/config/truekeys.ini'), 'utf8'), keysFile = () => text('keyboard/truekeys.ini');
+    fs.writeFileSync(at('keyboard/truekeys.ini'), usual); await js(`go('display'); go('controls')`);
+    await until(`document.querySelectorAll('.bind').length === 34`, 'the keys are not listed');
+    const shown = (row) => js(`document.querySelector('.bind[data-row=${row}]').textContent`);
+    const point = (row) => js(`(()=>{const b=document.querySelector('.bind[data-row=${row}]');b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
+    const mouse = async ([x, y], button = 'left') => { for (const type of ['mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x, y, button, clickCount: 1 }); };
+    const press = async (key, code, vk, location = 0) => { for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, location }); };
+    const hear = async (row) => { await mouse(await point(row)); check(await shown(row) === 'Press a Key', `${row} does not listen`); };
+    const has = (row, name) => until(`document.querySelector('.bind[data-row=${row}]').textContent === '${name}'`, `${row} is not on ${name}`);
+    await hear('reload'); await sleep(350); await shot('keys-listening'); await press('t', 'KeyT', 84); await has('reload', 'T');
+    check(/^T = RELOAD/m.test(keysFile()) && /^R = DETONATE/m.test(keysFile()) && keysFile().split('\n').length === usual.split('\n').length, 'the two keys did not trade places in the file');
+    await hear('reload'); await press('n', 'KeyN', 78); await has('reload', 'N'); await has('phone', 'T');
+    await js(`[...document.querySelectorAll('.row.changed .back')].find((b) => b.ariaLabel === 'Reset Phone').click()`); await has('phone', 'N'); await has('reload', 'T');
+    await hear('reload'); await press('Shift', 'ShiftRight', 16, 2); await has('reload', 'Right Shift');
+    await hear('reload'); await mouse(await point('reload'), 'middle'); await has('reload', 'Middle Mouse');
+    await hear('reload'); await mouse(await point('reload'), 'forward'); await has('reload', 'Mouse 5');
+    // What can't be one, and what stops the listening.
+    const same = keysFile(), refused = async (why) => { await until(`document.querySelector('#toast').textContent.includes(${JSON.stringify(why)})`, `not refused: ${why}`); check(keysFile() === same && await shown('reload') === 'Mouse 5', `changed all the same: ${why}`); };
+    await hear('reload'); await mouse(await point('reload'), 'right'); await refused('stay as they are');
+    await hear('reload'); await press('F11', 'F11', 122); await refused("CNF's own key");
+    await hear('reload'); await press('Escape', 'Escape', 27); check(await shown('reload') === 'Mouse 5' && keysFile() === same, 'Esc does not stop it');
+    await hear('reload'); await mouse(await point('reload')); check(await shown('reload') === 'Mouse 5' && keysFile() === same, 'a second click does not stop it');
+    await hear('reload'); await js(`go('display'); go('controls')`); await press('k', 'KeyK', 75); await sleep(300); check(keysFile() === same, 'it listens on after the page is left');
+    // Mouse speed, all back to the usual, and the file changed by hand.
+    await js(`(()=>{const i=document.querySelector('#list [aria-label="Mouse Speed"]');i.value=2;i.dispatchEvent(new Event('input'));i.dispatchEvent(new Event('change'))})()`);
+    await until(`bound.mouse.sensitivity[0] === '2'`, 'the mouse speed is not kept'); check(/^sensitivity = 2\r?$/m.test(keysFile()), 'the mouse speed is not in the file');
+    const mine = keysFile(); await js(`[...document.querySelectorAll('#list button')].find((b) => b.textContent === 'Reset All Keys').click(); document.querySelector('#ask [value=yes]').click()`);
+    await has('reload', 'R'); check(keysFile() === usual && text('keyboard/truekeys-old.ini') === mine, 'the usual keys are not back, or the old ones are not kept');
+    fs.writeFileSync(at('keyboard/truekeys.ini'), '[native]\nK = PHONE\n'); await js(`go('display'); go('controls')`); await has('phone', 'K');
+    check(await js(`document.querySelector('.bind[data-row=reload]').disabled && !document.querySelector('.bind[data-row=phone]').disabled`), 'a key missing in the file can be clicked');
+    fs.writeFileSync(at('keyboard/truekeys.ini'), usual);
+    for (const sky of ['day', 'night']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await js(`document.querySelector('[data-sky=${sky}]').click(); go('display'); go('controls')`); await has('reload', 'R'); await size(w, h); await sleep(400); const r = await js(fits); check(!r, `Controls tab, ${sky}, ${w}x${h}: ${r}`); await shot(`keys-${sky}-${w}`); }
+    await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740);
+    console.log('keys: checked');
+
+    // ---- mods: Kerosene put in, renewed and taken away, and another mod switched ----
+    const pack = (version, files, sum) => {
+      const from = path.join(base, 'kero'); fs.rmSync(from, { recursive: true, force: true }); for (const [f, t] of Object.entries({ 'licenses/a.txt': 'a', 'install.bat': 'no', 'bin/xinput1_4.dll': 'no', ...files })) { fs.mkdirSync(path.dirname(path.join(from, f)), { recursive: true }); fs.writeFileSync(path.join(from, f), t); }
+      execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', path.join(base, 'kero.zip'), '-C', from, '.']); keroZip = fs.readFileSync(path.join(base, 'kero.zip'));
+      kero = { tag_name: `v${version}`, assets: [{ name: `Kerosene-${version}-larp.zip`, browser_download_url: `${here2}kerosene.zip`, digest: `sha256:${sum ?? crypto.createHash('sha256').update(keroZip).digest('hex')}` }] };
+    };
+    const button = (name) => js(`[...document.querySelectorAll('#list button')].find((b) => b.textContent === '${name}').click()`), yes = () => js(`document.querySelector('#ask [value=yes]').click()`);
+    const listed = (t) => until(`document.querySelector('#list').textContent.includes(${JSON.stringify(t)})`, `the Mods tab does not say: ${t}`);
+    const look = async (name) => { for (const sky of ['day', 'night']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await js(`document.querySelector('[data-sky=${sky}]').click()`); await size(w, h); await sleep(400); const r = await js(fits); check(!r, `${name}, ${sky}, ${w}x${h}: ${r}`); await shot(`${name}-${sky}-${w}`); } await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740); };
+    await js(`go('mods')`); await listed('Install Kerosene first'); await look('mods-none');
+    pack('1.0-alpha', { 'mods/ViceHook.dll': 'h1', 'mods/Kerosene.asi': 'k1', 'mods/Kerosene/a.txt': 'a' }, '0'.repeat(64));
+    const backups = () => fs.existsSync(at('save-backups')) ? fs.readdirSync(at('save-backups')).length : 0, had = backups();
+    await button('Install'); check(await js(`document.querySelector('#ask').open`), 'Kerosene is installed without asking'); await js(`document.querySelector('#ask [value=no]').click()`); await sleep(300); check(!fs.existsSync(at('mods')), 'installed after a No');
+    await button('Install'); await yes(); await until(`document.querySelector('#toast').textContent.includes("isn't the file")`, 'a wrong Kerosene is not refused'); check(!fs.existsSync(at('mods/Kerosene.asi')) && !fs.existsSync(at('mods-download')), 'a wrong Kerosene left something');
+    pack('1.0-alpha', { 'mods/ViceHook.dll': 'h1', 'mods/Kerosene.asi': 'k1', 'mods/Kerosene/a.txt': 'a' });
+    await button('Install'); await yes(); await listed('Version 1.0-alpha.');
+    check(text('mods/Kerosene.asi') === 'k1' && text('mods/ViceHook.dll') === 'h1' && backups() === had + 1 && !fs.existsSync(at('mods-download')) && !fs.existsSync(at('bin/xinput1_4.dll')), 'Kerosene is not where it goes, or the saves were not backed up');
+    check(await js(`get('@mods')`) === 'on' && /^mods = on/m.test(text('launcher.ini')), 'mods are not on after the first install');
+    check((await once()).includes('The mods did not load') && fs.existsSync(dll) && text('bin/seen.txt').includes(`CNF_LAUNCHER_MODS=${at('mods')}`), 'the mods are not given to the game, or their trouble is not told');
+    fs.writeFileSync(at('mods/Kerosene/settings.ini'), 'mine'); fs.writeFileSync(at('mods/Other.asi'), 'o'); pack('1.1', { 'mods/ViceHook.dll': 'h2', 'mods/Kerosene.asi': 'k2', 'mods/Kerosene/b.txt': 'b' });
+    await js(`go('display'); kerosene = null; save({ '@check_updates': 'on' }, false); go('mods')`); await listed('Version 1.1 is ready'); await listed('Other'); await look('mods');
+    await button('Update'); await yes(); await listed('Version 1.1.'); check(text('mods/Kerosene.asi') === 'k2' && text('mods/Kerosene/settings.ini') === 'mine' && !fs.existsSync(at('mods/Kerosene/a.txt')), 'the update kept or took the wrong files');
+    await js(`document.querySelector('#list [aria-label=Other]').click()`); await until(`document.querySelector('#list [aria-label=Other]').ariaChecked === 'false'`, 'another mod is not turned off'); check(fs.existsSync(at('mods/Other.asi.off')) && !fs.existsSync(at('mods/Other.asi')), 'another mod is still on');
+    await js(`document.querySelector('#list [aria-label=Other]').click()`); await until(`document.querySelector('#list [aria-label=Other]').ariaChecked === 'true'`, 'another mod is not turned on again');
+    await js(`save({ '@mods': 'off', '@check_updates': 'off' }, false); writing`); check(await once() === 'The game closed normally.' && !fs.existsSync(dll) && /MODS=(\r?\n|$)/.test(text('bin/seen.txt')), 'mods that are off are given to the game');
+    // Kerosene's own installer puts ViceHook's loader where the add-on goes.
+    const loader = Buffer.from('xViceHookLoader.log', 'utf16le'); fs.writeFileSync(dll, loader); await js(`save({ '@mods': 'on' }, false); writing`); await once(); check(!fs.readFileSync(dll).equals(loader) && fs.readFileSync(`${dll}.vicehook`).equals(loader), "ViceHook's own loader is in the way");
+    await js(`go('display'); go('mods')`); await listed('Version 1.1.'); await button('Remove'); await yes(); await listed('A menu for story mode');
+    check(!fs.existsSync(at('mods/Kerosene.asi')) && text('mods/Kerosene/settings.ini') === 'mine' && text('mods/ViceHook.dll') === 'h2' && text('mods/Other.asi') === 'o', 'Remove took or left the wrong files');
+    await js(`save({ '@mods': 'off' }, false); writing`); await once();
+    console.log('mods: checked');
+  }
+  fs.rmSync(at('bin/quick.txt')); await js(`go('display')`);
+}
 
 if (real) {
   // A second start, with the prefix there and the link in it.
@@ -221,13 +347,32 @@ for (let i = 0; i < 80 && !left; i++) await sleep(100); check(left, 'two launche
 
 // ---- updates: nothing new, a download that isn't right, then a good one ----
 const asset = linux ? 'cnf-launcher-linux-x64.tar.gz' : 'cnf-launcher.exe', before = fs.readFileSync(exe), later = Buffer.concat([before, Buffer.from('newer')]);
-const release = (sum) => { releases = [{ tag_name: linux ? 'v99.0' : 'linux-v99.0', assets: [] }, { tag_name: `${linux ? 'linux-' : ''}v9.9`, assets: [{ name: asset, browser_download_url: `${here2}file`, digest: `sha256:${sum}` }] }]; };
+const other = linux ? 'cnf-launcher.exe' : 'cnf-launcher-linux-x64.tar.gz', wrong = { name: other, browser_download_url: `${here2}other`, digest: `sha256:${'1'.repeat(64)}` }; // (The other system's file is in the same release.)
+const release = (sum) => { releases = [{ tag_name: 'v99.0', assets: [wrong] }, { tag_name: 'linux-v98.0', assets: [] }, { tag_name: 'v9.9', assets: [wrong, { name: asset, browser_download_url: `${here2}file`, digest: `sha256:${sum}` }] }]; };
 check(await js('look()') === null && await js(`document.querySelector('#update').hidden`), 'an update is offered without one');
 if (linux) { fs.mkdirSync(path.join(base, 'pack')); fs.writeFileSync(path.join(base, 'pack/cnf-launcher'), later, { mode: 0o755 }); execFileSync('tar', ['-czf', path.join(base, 'pack.tar.gz'), '-C', path.join(base, 'pack'), 'cnf-launcher']); file = fs.readFileSync(path.join(base, 'pack.tar.gz')); } else file = later;
 release('0'.repeat(64)); check(await js('look()') === '9.9', 'the newer version is not found');
 await js(`document.querySelector('[data-sky=day]').click()`);
 for (const [w, h] of [[1020, 540], [1180, 740]]) { await size(w, h); await sleep(300); const r = await js(fits); check(!r, `with an update, ${w}x${h}: ${r}`); await shot(`update-${w}`); }
-await js(`go('game')`); await sleep(400); await shot('game-tab'); await js(`go('display')`);
+for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await size(w, h); await js(`go('game')`); await sleep(400); const r = await js(fits); check(!r, `Game tab, ${w}x${h}: ${r}`); await shot(`game-tab-${w}`); await js(`document.querySelector('#list').scrollTop = 330`); await shot(`game-tab-${w}-more`); }
+// ---- release notes: in the launcher, this system's only, with nothing but text from GitHub ----
+{
+  const mine = { name: asset }, had = releases, now = (await js('info.version')), body = fs.readFileSync(new URL('../docs/release-notes.md', import.meta.url), 'utf8');
+  releases = [{ tag_name: `v${now}`, published_at: '2027-01-02T12:00:00Z', assets: [mine], body }, { tag_name: 'v9.9', published_at: '2027-02-03T12:00:00Z', assets: [mine], body: 'ahead9\n\n## New in 9.9\n\n- **Bold** and `code`\n  goes on\n- <img src=x onerror="window.__bad9=1"> [a link](https://example.com)\n\n| A | B |\n| --- | --- |\n| **1** | 2 |\n\n' + 'More text. '.repeat(400) + '\n\n## Get Started\n\nafter9' }, { tag_name: 'v9.8', assets: [wrong], body: '## Not Ours' }];
+  const press = () => js(`go('game'); [...document.querySelectorAll('#list button')].find((b) => b.textContent === 'Release Notes').click()`), said = `document.querySelector('#notes').textContent`;
+  for (const sky of ['day', 'night', 'party']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) {
+    await js(`document.querySelector('[data-sky=${sky}]').click()`); await size(w, h); await press(); await until(`${said}.includes('Installed')`, 'the release notes are not shown'); await sleep(350);
+    const r = await js(`(()=>{const d=document.querySelector('#news').getBoundingClientRect(),b=document.querySelector('#news button').getBoundingClientRect(),n=document.querySelector('#notes');return [d.top>=0&&d.left>=0&&d.right<=innerWidth&&d.bottom<=innerHeight||'outside',b.bottom<=d.bottom&&b.height>20||'no Close button',n.scrollWidth<=n.clientWidth+1||'too narrow',n.scrollHeight>n.clientHeight||'does not scroll'].filter((x)=>x!==true).join()})()`);
+    check(!r, `release notes, ${sky}, ${w}x${h}: ${r}`); await shot(`news-${sky}-${w}`); await js(`document.querySelector('#notes section:last-child').scrollIntoView()`); await shot(`news-${sky}-${w}-more`);
+    await js(`document.querySelector('#news button').click()`); check(!await js(`document.querySelector('#news').open`), 'the release notes do not close');
+  }
+  await press(); await until(`${said}.includes('Installed')`, 'the release notes are not shown again');
+  const t = await js(said); check(t.indexOf('Version 9.9') === 0 && t.includes('Bold and code goes on') && t.includes('<img src=x') && t.includes('a link') && !/ahead9|after9|Not Ours|Get Started|https:|\*\*|---|SHA/.test(t), `the release notes read wrong: ${t.replace(/(More text\. )+/, '').slice(0, 300)}`);
+  check(await js(`!document.querySelector('#notes img, #notes a') && !window.__bad9 && document.querySelectorAll('#notes td').length === 2`), 'the release notes are more than text');
+  await js(`document.querySelector('#news button').click()`); releases = {}; await press(); await until(`${said}.includes("doesn't understand")`, 'trouble with the release notes is not told'); await js(`document.querySelector('#news button').click()`);
+  releases = had; await js(`document.querySelector('[data-sky=day]').click()`); console.log('release notes: checked');
+}
+await size(1180, 740); await js(`go('display')`);
 await js(`document.querySelector('#update').click()`); check(await js(`document.querySelector('#ask').open`), 'it updates without asking'); await shot('update-ask'); await js(`document.querySelector('#ask [value=yes]').click()`);
 await until(`document.querySelector('#toast').textContent.includes("isn't the file")`, 'a wrong download is not refused');
 check(fs.readFileSync(exe).equals(before) && !fs.existsSync(path.join(base, 'cnf-launcher-update')), 'a wrong download changed something');

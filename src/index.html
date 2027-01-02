@@ -30,7 +30,7 @@
     <input id="search" type="search" placeholder="Search Settings" aria-label="Search Settings" spellcheck="false" autocomplete="off">
     <label class="only"><input id="only" type="checkbox"> Changed Only <b id="count"></b></label>
     <span class="grow" data-tauri-drag-region></span>
-    <span id="version" data-tauri-drag-region>Launcher <b>v1.0.1</b></span>
+    <span id="version" data-tauri-drag-region>Launcher <b>v1.1</b></span>
     <button id="update" class="solid" hidden></button>
     <button id="undo" class="quiet" disabled>Undo</button>
     <div id="win">
@@ -47,6 +47,7 @@
 </main>
 <div id="toast" role="alert" hidden></div>
 <dialog id="ask"><p></p><form method="dialog"><button value="no" class="quiet">Cancel</button><button value="yes" class="solid">Continue</button></form></dialog>
+<dialog id="news" aria-labelledby="newsname"><h2 id="newsname">Release Notes</h2><div id="notes" tabindex="0"></div><form method="dialog"><button class="solid">Close</button></form></dialog>
 <script src="catalog.js"></script>
 <script src="scene.js"></script>
 <script src="app.js"></script>

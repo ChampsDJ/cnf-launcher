@@ -15,6 +15,8 @@
 | **Close the game first** | You can't switch players or back up saves while it runs. |
 | **GitHub could not be reached** | You're offline, or GitHub is busy. Try **Check Now** again later. |
 | **The launcher could not be replaced** | The folder can't be written to, or a virus scanner is holding the file. Nothing was changed. |
+| **Keyboard and Mouse did not start,** or **The mods did not load** | `logs/launcher-keyboard.txt` says why. Most often CNF was updated, and needs a new launcher version. The game still runs without them. |
+| **This Kerosene isn't the file...** or **The download isn't the file GitHub describes** | The download went wrong. Nothing was changed. Try again later. |
 | **Proton could not be set up** (Linux) | See `logs/launcher-proton.txt`. It's often a lost connection or a full disk. |
 | **players.json: ...** | The player list is damaged. Close the launcher and move `players\players.json` somewhere safe. The launcher then starts a new list with the saves in `data` as Player 1. The other players' files stay in `players`. |
 | **Both ... and ... are there** | The same player's files are in `data` and `players`. Nothing was changed. Move one copy somewhere safe, then try again. |
@@ -25,6 +27,11 @@
 - **Stutter Every Few Seconds (NVIDIA):** give `cnf.exe` a bigger shader heap in NVIDIA Profile Inspector. If it
   doesn't stutter, leave it alone.
 - **Low FPS:** see [If You Need More FPS](quick-start.md#if-you-need-more-fps).
+- **The Game Opens on the Wrong Monitor:** pick the right one under **Display > Screen**.
+- **The Start Screen Isn't Skipped:** click the game's window. The button is only pressed while the game is in front.
+- **A Virus Scanner Blocks kerosene.gg:** that's Kerosene's own website, where it gets its list of known bad files. Kerosene works
+  without it.
+- **The Game Crashes With Mods:** turn off **Mods > Load Mods**. If it runs then, turn the mods off one at a time.
 - **No Sound After Plugging in a Controller:** Windows may have switched to the controller. Pick your speakers again in
   Windows' sound settings.
 - **No Haptics on a DualSense:** haptics need USB. Over Bluetooth, the controller rumbles instead. To get rumble on
@@ -42,6 +49,9 @@
 - **An Empty Window:** try `WEBKIT_DISABLE_DMABUF_RENDERER=1 ./cnf-launcher`. With an NVIDIA driver, the launcher already
   does this by itself.
 - **The Intro Video Still Plays:** `logs/launcher-intro.txt` says why it couldn't be skipped.
+
+- **The Game Opens on the Wrong Monitor:** picking one under **Display > Screen** needs `xrandr`. If the list only says Main Display,
+  install it: `x11-xserver-utils` on Ubuntu, `xrandr` on Fedora, `xorg-xrandr` on Arch.
 
 ## Still Stuck?
 

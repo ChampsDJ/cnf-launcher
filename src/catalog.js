@@ -3058,6 +3058,70 @@ const CATALOG = {
   "t": "toggle",
   "s": "@"
  },
+ "@keyboard": {
+  "label": "Keyboard and Mouse",
+  "d": "off",
+  "o": [
+   [
+    "off",
+    "Off"
+   ],
+   [
+    "on",
+    "On"
+   ]
+  ],
+  "t": "toggle",
+  "desc": "Play with a keyboard and a mouse that aims like in a PC game, with the same keys as Darner. Your controller still works: use it and the game switches over. It uses TrueKeys by FiveNine, and only starts with the CNF and game version it was made for.",
+  "s": "@"
+ },
+ "@screen": {
+  "label": "Screen",
+  "d": "main",
+  "o": [
+   [
+    "main",
+    "Main Display"
+   ]
+  ],
+  "t": "choice",
+  "desc": "The monitor the game opens on. Main Display is the one your system uses as its main one. If the one you picked isn't connected, the game opens on the main one. Desktop resolution and Auto HDR still go by the main one, so pick a Resolution too if this one has another size.",
+  "s": "@"
+ },
+ "@mods": {
+  "label": "Load Mods",
+  "d": "off",
+  "o": [
+   [
+    "off",
+    "Off"
+   ],
+   [
+    "on",
+    "On"
+   ]
+  ],
+  "t": "toggle",
+  "desc": "Loads Kerosene and the other mods in the mods folder when the game starts. Off plays without them, and nothing is deleted. Story mode only.",
+  "s": "@"
+ },
+ "@skip_start": {
+  "label": "Skip Start Screen Button",
+  "d": "off",
+  "o": [
+   [
+    "off",
+    "Off"
+   ],
+   [
+    "on",
+    "On"
+   ]
+  ],
+  "desc": "The launcher presses the button on the game's start screen for you, so the game loads by itself. Without Keyboard and Mouse it needs a controller that Windows knows as XInput, as most are.",
+  "s": "@",
+  "t": "toggle"
+ },
  "@skip_intro": {
   "label": "Skip Intro Video",
   "d": "off",
@@ -3084,11 +3148,13 @@ const PAGES = [
    [
     "Screen",
     [
+     "@screen",
      "resolution",
      "fullscreen",
      "hdr",
      "field_of_view"
-    ]
+    ],
+    "Picture"
    ],
    [
     "Frame Rate",
@@ -3096,7 +3162,8 @@ const PAGES = [
      "frame_rate_cap",
      "menu_120_fps",
      "reflex"
-    ]
+    ],
+    "Picture"
    ],
    [
     "Upscaling",
@@ -3106,14 +3173,16 @@ const PAGES = [
      "dlss_model",
      "fsr_version",
      "sharpening"
-    ]
+    ],
+    "Picture"
    ],
    [
     "Ray Reconstruction",
     [
      "dlss_ray_reconstruction",
      "dlss_ray_reconstruction_model"
-    ]
+    ],
+    "Picture"
    ],
    [
     "Frame Generation",
@@ -3121,13 +3190,55 @@ const PAGES = [
      "frame_generation",
      "frame_generator",
      "@mfg_unlocker"
-    ]
+    ],
+    "Picture"
+   ],
+   [
+    "Performance Overlay",
+    [
+     "overlay",
+     "overlay_preset",
+     "overlay_position",
+     "overlay_scale"
+    ],
+    "Overlay"
+   ],
+   [
+    "Overlay and F11 Menu",
+    [
+     "overlay_menu_scale",
+     "overlay_opacity",
+     "overlay_blur"
+    ],
+    "Overlay"
+   ],
+   [
+    "Shortcuts",
+    [
+     "overlay_key_menu",
+     "overlay_key_overlay",
+     "overlay_key_preset",
+     "overlay_pad_hold"
+    ],
+    "Overlay"
+   ],
+   [
+    "Colors",
+    [
+     "overlay_accent_frames",
+     "overlay_accent_cpu",
+     "overlay_accent_gpu",
+     "overlay_accent_memory",
+     "overlay_accent_video_memory",
+     "overlay_accent_runtime"
+    ],
+    "Overlay"
    ]
   ]
  ],
  [
-  "lighting",
-  "Lighting",
+  "graphics",
+  "Graphics",
   [
    [
     "Ray Tracing",
@@ -3138,7 +3249,8 @@ const PAGES = [
      "rt_local_shadows",
      "rt_lod_light_shadows",
      "ray_traced_reflection_shadows"
-    ]
+    ],
+    "Lighting"
    ],
    [
     "Shadows",
@@ -3152,7 +3264,8 @@ const PAGES = [
      "shadow_particle_shadows",
      "shadow_alpha_shadow_quality",
      "volumetrics_lighting_quality"
-    ]
+    ],
+    "Lighting"
    ],
    [
     "Global Illumination",
@@ -3160,7 +3273,8 @@ const PAGES = [
      "global_illumination_quality",
      "bounced_light_detail",
      "bounced_light_updates"
-    ]
+    ],
+    "Lighting"
    ],
    [
     "Other Lighting",
@@ -3169,7 +3283,8 @@ const PAGES = [
      "particle_lighting_quality",
      "lighting_quality",
      "timecycle_quality"
-    ]
+    ],
+    "Lighting"
    ],
    [
     "Reflections and Glass",
@@ -3180,21 +3295,17 @@ const PAGES = [
      "texture_streaming_quality",
      "mirror_quality",
      "alpha_transmission"
-    ]
-   ]
-  ]
- ],
- [
-  "world",
-  "World",
-  [
+    ],
+    "Lighting"
+   ],
    [
     "People and Traffic",
     [
      "ped_density",
      "traffic_density",
      "raise_mission_traffic"
-    ]
+    ],
+    "World"
    ],
    [
     "Draw Distance",
@@ -3202,7 +3313,8 @@ const PAGES = [
      "lod_scale",
      "vehicle_lod_bias",
      "vehicle_hd_count"
-    ]
+    ],
+    "World"
    ],
    [
     "Textures",
@@ -3212,7 +3324,8 @@ const PAGES = [
      "anisotropic_filtering",
      "terrain_quality",
      "ped_prop_max_texture_quality"
-    ]
+    ],
+    "World"
    ],
    [
     "Trees and Ground",
@@ -3221,14 +3334,16 @@ const PAGES = [
      "imposter_quality",
      "tessellation",
      "deepsurface_quality"
-    ]
+    ],
+    "World"
    ],
    [
     "Water",
     [
      "water_simulation_quality",
      "water_surface_wave_sim_quality"
-    ]
+    ],
+    "World"
    ],
    [
     "Hair",
@@ -3236,28 +3351,25 @@ const PAGES = [
      "hair_quality",
      "hair_look",
      "hair_simulation_quality"
-    ]
+    ],
+    "World"
    ],
    [
     "Damage",
     [
      "damage_models",
      "decal_quality"
-    ]
-   ]
-  ]
- ],
- [
-  "effects",
-  "Effects",
-  [
+    ],
+    "World"
+   ],
    [
     "Motion Blur",
     [
      "motion_blur",
      "motion_blur_scale",
      "motion_blur_limit"
-    ]
+    ],
+    "Effects"
    ],
    [
     "Fog and Haze",
@@ -3267,7 +3379,8 @@ const PAGES = [
      "distance_blur",
      "heat_haze",
      "mirage"
-    ]
+    ],
+    "Effects"
    ],
    [
     "Lens and Color",
@@ -3277,13 +3390,14 @@ const PAGES = [
      "vignette",
      "adaptive_vignette",
      "colour_grading"
-    ]
+    ],
+    "Effects"
    ]
   ]
  ],
  [
-  "controller",
-  "Controller",
+  "controls",
+  "Controls",
   [
    [
     "General",
@@ -3292,7 +3406,8 @@ const PAGES = [
      "rumble_strength",
      "haptics_strength",
      "speaker_volume"
-    ]
+    ],
+    "Controller"
    ],
    [
     "DualSense Triggers",
@@ -3301,7 +3416,8 @@ const PAGES = [
      "trigger_resistance_percent",
      "trigger_vibration",
      "trigger_vibration_percent"
-    ]
+    ],
+    "Controller"
    ],
    [
     "Driving Triggers",
@@ -3309,7 +3425,8 @@ const PAGES = [
      "accelerator_resistance",
      "brake_resistance",
      "road_ripple"
-    ]
+    ],
+    "Controller"
    ],
    [
     "Accelerator Firm Point",
@@ -3319,7 +3436,8 @@ const PAGES = [
      "accelerator_stop_resistance",
      "accelerator_speed_hold",
      "accelerator_push_through_position"
-    ]
+    ],
+    "Controller"
    ],
    [
     "Shooting Triggers",
@@ -3329,49 +3447,26 @@ const PAGES = [
      "shotgun_resistance",
      "automatic_shot_feel",
      "automatic_shot_strength"
-    ]
+    ],
+    "Controller"
+   ],
+   [
+    "On or Off",
+    [
+     "@keyboard"
+    ],
+    "Keyboard and Mouse"
    ]
   ]
  ],
  [
-  "overlay",
-  "Overlay",
+  "mods",
+  "Mods",
   [
    [
-    "Performance Overlay",
+    "Mods",
     [
-     "overlay",
-     "overlay_preset",
-     "overlay_position",
-     "overlay_scale"
-    ]
-   ],
-   [
-    "Overlay and F11 Menu",
-    [
-     "overlay_menu_scale",
-     "overlay_opacity",
-     "overlay_blur"
-    ]
-   ],
-   [
-    "Shortcuts",
-    [
-     "overlay_key_menu",
-     "overlay_key_overlay",
-     "overlay_key_preset",
-     "overlay_pad_hold"
-    ]
-   ],
-   [
-    "Colors",
-    [
-     "overlay_accent_frames",
-     "overlay_accent_cpu",
-     "overlay_accent_gpu",
-     "overlay_accent_memory",
-     "overlay_accent_video_memory",
-     "overlay_accent_runtime"
+     "@mods"
     ]
    ]
   ]
@@ -3388,14 +3483,16 @@ const PAGES = [
      "cpu_placement",
      "subrender_workers",
      "vrs"
-    ]
+    ],
+    "Advanced"
    ],
    [
     "Cache Sizes",
     [
      "texture_cache_gb",
      "zlib_cache_gb"
-    ]
+    ],
+    "Advanced"
    ],
    [
     "Troubleshooting",
@@ -3404,14 +3501,9 @@ const PAGES = [
      "@no_texture_cache",
      "@no_data_cache",
      "@streamline_log"
-    ]
-   ]
-  ]
- ],
- [
-  "experimental",
-  "Experimental",
-  [
+    ],
+    "Advanced"
+   ],
    [
     "Faster Rendering",
     [
@@ -3419,7 +3511,8 @@ const PAGES = [
      "lean_post",
      "simple_glass_blur",
      "lean_water"
-    ]
+    ],
+    "Experimental"
    ]
   ]
  ],
@@ -3430,7 +3523,8 @@ const PAGES = [
    [
     "Starting the Game",
     [
-     "@skip_intro"
+     "@skip_intro",
+     "@skip_start"
     ]
    ],
    [

@@ -9,7 +9,7 @@
 2. Pick a **Console Preset**: Series S, Series X or PS5 Pro.
 3. Press **Play**. The first start is slow while CNF converts audio and builds shaders. Later starts are faster.
 
-![CNF Launcher, Night theme with the player menu open](launcher-night.png)
+![CNF Launcher, Night theme](launcher-night.png)
 
 ## The Left Side
 
@@ -23,13 +23,12 @@
 
 | Tab | What's There |
 | --- | --- |
-| Display | Resolution, FPS limit, upscaling, frame generation |
-| Lighting, World, Effects | Visual quality, piece by piece |
-| Controller | Button icons, rumble, haptics, triggers |
-| Overlay | The performance overlay and its keys |
-| Advanced | Performance, cache sizes, troubleshooting |
-| Experimental | Faster rendering options that are still being tried out |
-| Game | Intro video, launcher updates, game file, saves, folders |
+| Display | Screen, resolution, FPS limit, upscaling, frame generation, the performance overlay |
+| Graphics | Visual quality, piece by piece: lighting, world, effects |
+| Controls | Controller settings, keyboard and mouse, and your keys (keys on Windows only) |
+| Mods | Kerosene and other mods (Windows only) |
+| Advanced | Performance, cache sizes, troubleshooting, experimental options |
+| Game | Intro video, shaders, launcher updates, game file, saves, folders |
 
 - Point at a setting to read about it at the bottom.
 - **Search Settings** looks through every tab.
@@ -40,6 +39,31 @@
 ### If You Need More FPS
 
 Under **Display**, try a faster upscaling quality or a lower resolution. Then try the **Series S** preset.
+
+## Keyboard and Mouse
+
+Windows only. Turn on **Controls > Keyboard and Mouse**, then press **Play**.
+
+- **Change a Key:** click it in the list, then press the new key or mouse button. <kbd>Esc</kbd> cancels.
+- **Mouse Speed:** set it for looking around and for aiming.
+- **Controller Too:** both work at the same time. The game follows whichever one you used last.
+- **Start Over:** **Reset All Keys** brings back the usual ones.
+
+## Mods
+
+Windows only, and for story mode.
+
+1. Open the **Mods** tab and click **Install** next to Kerosene. Your saves are backed up first.
+2. Press **Play**. In the game, <kbd>F7</kbd> opens its menu, or <kbd>RB</kbd>+<kbd>Left</kbd> (R1+Left) on a controller.
+
+Other mods that end in `.asi` go in the mods folder. Each one gets its own switch. To play without any, turn off **Load Mods**.
+
+## Shaders
+
+On the **Game** tab, **Prepare Shaders** opens the game, builds the shaders that are missing, and closes it again. The first time can
+take 10 minutes or more. On Linux, press the start button yourself, and close the game when the launcher says it's done.
+
+**Clear Shader Cache** deletes them all. Use it if graphics look wrong.
 
 ## Players
 
@@ -67,3 +91,4 @@ To bring in older saves, see the [FAQ](faq.md#can-i-bring-over-older-saves).
 | <kbd>F11</kbd>, or <kbd>RB</kbd>+<kbd>Up</kbd> (R1+Up) | CNF's settings menu |
 | <kbd>F10</kbd> | Performance overlay |
 | <kbd>Shift</kbd>+<kbd>F10</kbd> | Next overlay style |
+| <kbd>F7</kbd>, or <kbd>RB</kbd>+<kbd>Left</kbd> (R1+Left) | Kerosene's menu, if it's installed |

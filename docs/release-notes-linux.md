@@ -14,13 +14,6 @@ Coming from 1.0? Click **Update** in the launcher. Your players, saves and setti
 The same launcher as on Windows, for Linux x64. It starts CNF with CNF's own `proton.sh`, keeps saves and settings in your CNF
 folder, and only looks for Linux updates.
 
-## How It Was Tested
-
-- **850 checks in the real window,** the same as on Windows plus the Linux folder picker, on Ubuntu 24.04
-- **29 checks under the real GE-Proton,** the same version CNF uses, with a stand-in for CNF: Play, saves, the folder link,
-  a second start, Skip Intro Video and an update
-- **19 code tests**
-
 ## Get Started
 
 1. Install WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Ubuntu, `webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch).

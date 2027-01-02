@@ -91,6 +91,16 @@ release must stay too, because Linux 1.0 and 1.0.1 only look for `linux-v` tags.
   there. Ask the owner where that folder and the game's files are.
 - Push finished work, as that is how it gets back to the Windows side. Pull before you start, on either side.
 
+**Before You Change Anything**
+
+- See that the newest Windows and Linux runs on GitHub pass for this branch. If one failed, fix that first.
+- Run every test here too: [All of It on Linux](docs/development.md#all-of-it-on-linux) has the packages and commands. They passed on
+  GitHub's Ubuntu, and haven't been tried on Arch or CachyOS.
+- The owner wants each new part poked and prodded as on Windows: reviewed, hammered, tried in the real game, and with tests that stay.
+- One check failed once on Windows and never again: "the two keys did not trade places in the file". It says more now if it does.
+
+**What to Do**
+
 The goal is the same settings on both systems. The owner wants this, in this order:
 
 1. Keyboard and Mouse working on Linux, and Skip Start Screen Button with it
@@ -165,7 +175,8 @@ Build and test it all locally first. Don't release it until the owner has tried 
 - **Saves:** CNF keeps its data in `AppData/Local/cnf`, which the launcher links to the play folder's `data`. On Linux it's inside the
   Wine prefix, `~/.local/share/cnf/prefix`. Back up `data/GameSave` before any test with the real game, and use a separate copy.
 - **Two at Once:** never start a second CNF. Both would use the same saves. Check that none is running before you test or swap files.
-- **Window Tests:** close CNF and the launcher first. They open real windows, so don't use the PC meanwhile.
+- **Window Tests:** close CNF and the launcher first. On Windows they open real windows, so don't use the PC meanwhile. On Linux, run them
+  under `xvfb-run`. They expect one screen there.
 - **Simulated Keys:** on Windows, CNF ignores simulated key presses. Simulated mouse input works. Real keys need a person.
 - **Main Monitor:** CNF has no monitor setting. Its window opens on the main one, and fullscreen fills whichever monitor it's on.
 - **Logs:** CNF can restart itself and begin a new log, so always follow the newest one.

@@ -41,6 +41,36 @@ The code tests also kill the launcher's work on saves at random moments. Set `HA
 
 Close CNF and the launcher before you run it.
 
+### All of It on Linux
+
+What the tests need on Arch and CachyOS. (`WebKitWebDriver`, which drives the window, comes with `webkitgtk-6.0` there.) On Ubuntu, see
+`.github/workflows/linux.yml`.
+
+```bash
+sudo pacman -S --needed base-devel rustup nodejs unzip webkit2gtk-4.1 webkitgtk-6.0 xorg-server-xvfb xorg-xrandr openbox xdotool noto-fonts mingw-w64-gcc
+rustup default stable && rustup target add x86_64-pc-windows-gnu
+```
+
+Build it and test the code. `HAMMER=5` makes the stress tests five times as long:
+
+```bash
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+HAMMER=5 cargo test --locked --manifest-path src-tauri/Cargo.toml
+```
+
+Test the window, on a screen that isn't shown:
+
+```bash
+xvfb-run -a -s '-screen 0 3600x1600x24' bash -c 'openbox & sleep 1; dbus-run-session node tests/run.mjs src-tauri/target/release/cnf-launcher'
+```
+
+The same with the real GE-Proton, which is downloaded each time (about 600 MB):
+
+```bash
+rustc tests/stand-in.rs --target x86_64-pc-windows-gnu -o /tmp/stand-in.exe
+xvfb-run -a -s '-screen 0 3600x1600x24' bash -c 'openbox & sleep 1; dbus-run-session node tests/run.mjs src-tauri/target/release/cnf-launcher /tmp/stand-in.exe'
+```
+
 GitHub runs them on Windows and Linux for every change. On Linux it also starts a stand-in for CNF under the real GE-Proton.
 A tag such as `v1.1` makes one release for both, only if every test passes on both. Each launcher finds its own file in it by
 name. The tag must match the version in `Cargo.toml` and the **New in** heading in `docs/release-notes.md`.

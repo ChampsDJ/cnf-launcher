@@ -45,7 +45,9 @@ pub fn place(root: &Path, logs: &Path, wanted: bool, keyboard: bool) -> Result<O
         return Err(format!("{} is another program's. Move it away, or turn off Keyboard and Mouse, Skip Start Screen Button and Load Mods.", at.display()));
     }
     if there.as_deref() != Some(ADDON) {
-        std::fs::write(&at, ADDON).map_err(failed)?;
+        // (Through a second file: half of one would not be known as the launcher's own.)
+        let part = at.with_extension("dll.launcher-part");
+        std::fs::write(&part, ADDON).and_then(|_| crate::ini::rename(&part, &at)).inspect_err(|_| drop(std::fs::remove_file(&part))).map_err(failed)?;
     }
     if !keyboard {
         return Ok(None);

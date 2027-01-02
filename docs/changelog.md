@@ -15,6 +15,12 @@
 
 - **Menyoo:** online co-op from the **Mods** tab. It needs Kerosene, and **F12** opens its menu
 
+**Fixed**
+
+- **Reset All Keys** twice in a row no longer loses the copy of your own keys
+- An option that is in `launcher.ini` twice can be turned off again
+- On Linux, the arrow keys no longer lead to an empty tab
+
 ## 1.1 (January 1, 2027)
 
 **New on Windows and Linux**

@@ -5,8 +5,14 @@ commands and a table of what's where. This file has what isn't there: the rules,
 
 ## Where Things Stand
 
-Version **1.1** is released for Windows and Linux. Restoring backups, automatic backups, play time and the Photos button are built for
-the next version, but not released. So is Menyoo in the Mods tab (Windows). They haven't been tried with the real game on Linux yet.
+Version **1.1** is released for Windows and Linux. The next version is on the branch **`saves-and-play-time`**, not on `main`:
+
+- Restoring backups, automatic backups, play time and the Photos button. Not tried with the real game on Linux yet.
+- Menyoo in the Mods tab, for online co-op (Windows). [Mods and Multiplayer](docs/mods.md) says how it's used.
+- A full review of the code, and stress tests that stay: `src-tauri/src/hammer.rs`, and "hammered" in `tests/run.mjs`.
+
+**The baton is with Linux now.** The owner works on both systems in turn. Switch to that branch after cloning, and go on at
+[Next: Linux](#next-linux).
 
 | Version | What Came With It |
 | --- | --- |
@@ -92,9 +98,11 @@ The owner saw the 1.0 launcher on the right monitor while the game opened on a s
 afterwards. The cause was a guess, and this was only tested on GitHub's virtual screen. Check it on a real PC with two monitors, under
 both X11 and Wayland, before building on it.
 
-**Then, if the Owner Agrees: Keyboard and Mouse, and Mods**
+**Then: Mods on Linux, Menyoo Included**
 
-Nothing has been built or tried for this yet. What's known from the code:
+The owner has asked for this. It comes before Keyboard and Mouse, which uses the same add-on and can follow.
+
+Nothing has been built or tried for it yet. What's known:
 
 - CNF is a Windows program here too, under the GE-Proton that CNF's own `proton.sh` downloads. The same add-on should be usable.
 - `build.rs` only builds the add-on on Windows. The Linux build needs the DLL from a cross-compile, or from the Windows job.
@@ -104,17 +112,37 @@ Nothing has been built or tried for this yet. What's known from the code:
 - `proton.sh` passes the environment on. Folders given to the add-on must be Windows paths, such as `Z:\home\...`.
 - TrueKeys has some Wine support already (`crates/host/src/os.rs`).
 
+- Kerosene's own Linux installer (`release/install.sh` in its repo) supports CNF 2.0 under Proton. It puts a stand-in `xinput1_4.dll` in
+  `bin/`, as the launcher's add-on is, and says to set `WINEDLLOVERRIDES="xinput1_4=n,b"` if Kerosene doesn't start. So this way works for
+  others. Its `src/wine.cpp` lists what differs under Wine, such as menu keys that don't arrive under Gamescope.
+- ViceHook loads Menyoo from `mods/`, so Menyoo needs no override of its own. Its Linux notes say so, and that
+  `controller_support = false` in its settings helps if a controller causes trouble.
+- There is no Linux version of Kerosene or Menyoo, and none is needed: both are Windows files that run under Proton.
+
+A way to go about it:
+
+1. Copy a CNF folder that is only for tests, and back up the saves.
+2. Put Kerosene in by hand with its own installer. See that **F7** opens its menu in the game. That proves the way in.
+3. Get the add-on's DLL into the Linux build, and let `keyboard.rs` put it there with the override set. See "Mods: on" in
+   `logs/launcher-keyboard.txt`, and **F7** again.
+4. Let `mods.rs` and `menyoo.rs` build on Linux. They use `tar` for zip files, which GNU tar can't open: use `unzip` or a crate there. File names
+   are case-sensitive: the add-on is `XINPUT1_4.dll` here and `xinput1_4.dll` in Kerosene's installer, so look for both.
+5. Show the **Mods** tab on Linux, and change the tests and docs that say "Windows only".
+6. Install Menyoo, press **F12**, and host a session. Then try it with a second PC, which may run Windows.
+
 Questions to answer by testing:
 
-- Does Wine take the add-on over its own library? It probably needs `WINEDLLOVERRIDES=xinput1_4=n,b`.
-- With that set, does the add-on still reach the system's library, and not itself?
-- Do raw keyboard and mouse input, the "game is in front" check, and controller swapping work under Wine?
-- Does ViceHook load? Kerosene also has its own Linux installer, which may show how.
+- With the override set, does the add-on still reach the system's library, and not itself?
+- Does the add-on's "game is in front" check work under Wine?
+- Later, for Keyboard and Mouse: do raw keyboard and mouse input and controller swapping work?
 
 Build and test it locally first. Don't release it until the owner has tried it.
 
 ## Traps
 
+- **Dates:** backups are put in order by the time in their names. A PC's clock can be wrong, so names from the future count as the oldest.
+- **Player Names:** backups carry them, so a rename has to rename those too.
+- **The Hidden Mods Tab:** `CATALOG` has no `@mods`, `@keyboard` or `@skip_start` on Linux. Code that asks for them must expect that.
 - **Saves:** CNF keeps its data in `AppData/Local/cnf`, which the launcher links to the play folder's `data`. On Linux it's inside the
   Wine prefix, `~/.local/share/cnf/prefix`. Back up `data/GameSave` before any test with the real game, and use a separate copy.
 - **Two at Once:** never start a second CNF. Both would use the same saves. Check that none is running before you test or swap files.
@@ -130,6 +158,7 @@ Build and test it locally first. Don't release it until the owner has tried it.
 - Real key presses, including changed keys, in the released 1.1
 - A DualSense with Keyboard and Mouse turned on
 - The monitor fix on a real Linux PC
+- Menyoo between two real PCs, its code servers, and story co-op
 
 ## Ideas for Later
 

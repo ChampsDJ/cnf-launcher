@@ -22,6 +22,10 @@ pub fn file(root: &Path) -> Result<PathBuf, String> {
 /// The usual keys again. What there was is kept beside them.
 pub fn reset(root: &Path) -> Result<(), String> {
     let file = file(root)?;
+    // (They are there already: else the player's own, kept by the last reset, would be lost.)
+    if crate::ini::read(&file).is_ok_and(|t| t == USUAL) {
+        return Ok(());
+    }
     let old = file.with_file_name("truekeys-old.ini");
     std::fs::copy(&file, &old).map_err(|e| format!("{}: {e}", old.display()))?;
     crate::ini::write(&file, USUAL)

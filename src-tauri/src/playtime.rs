@@ -27,6 +27,13 @@ pub fn read(root: &Path) -> Result<All, String> {
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file(root).display()))
 }
 
+/// A damaged file is kept under another name, so that the time is counted again.
+fn set_damaged_aside(root: &Path) {
+    if ini::read(&file(root)).is_ok() && read(root).is_err() {
+        let _ = ini::rename(&file(root), &file(root).with_file_name("playtime-damaged.json"));
+    }
+}
+
 /// One run of the game.
 pub struct Session {
     root: PathBuf,
@@ -37,6 +44,7 @@ pub struct Session {
 impl Session {
     /// None: the file can't be read. It is left as it is then.
     pub fn new(root: &Path, player: u32) -> Option<Session> {
+        set_damaged_aside(root);
         let before = read(root).ok()?.get(&player).map_or(0, |p| p.total);
         Some(Session { root: root.to_owned(), player, before })
     }
@@ -44,7 +52,7 @@ impl Session {
     /// Writes down how long it has been so far.
     pub fn so_far(&self, long: Duration) -> Result<(), String> {
         let mut all = read(&self.root)?;
-        all.insert(self.player, Played { total: self.before + long.as_secs(), last: long.as_secs() });
+        all.insert(self.player, Played { total: self.before.saturating_add(long.as_secs()), last: long.as_secs() });
         ini::write(&file(&self.root), &serde_json::to_string_pretty(&all).map_err(|e| e.to_string())?)
     }
 }
@@ -66,9 +74,9 @@ mod tests {
         Session::new(&t, 1).unwrap().so_far(Duration::from_secs(10)).unwrap();
         let all = read(&t).unwrap();
         assert_eq!((all[&1], all[&2]), (Played { total: 105, last: 10 }, Played { total: 5, last: 5 }));
-        // A damaged file is not written over.
+        // A file that is damaged meanwhile is not written over.
         std::fs::write(file(&t), "{ \"1\": ").unwrap();
-        assert!(Session::new(&t, 1).is_none() && s.so_far(Duration::from_secs(1)).is_err());
+        assert!(s.so_far(Duration::from_secs(1)).is_err());
         assert_eq!(std::fs::read_to_string(file(&t)).unwrap(), "{ \"1\": ");
         std::fs::remove_dir_all(&t).unwrap();
     }

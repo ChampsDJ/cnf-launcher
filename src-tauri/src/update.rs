@@ -64,7 +64,8 @@ fn release(said: &str, files: &str, asset: &str) -> Result<Option<Release>, Stri
 
 pub fn curl(url: &str, rule: &str, more: &[&str]) -> Result<Vec<u8>, String> {
     let mut c = os::tool("curl");
-    c.args(["--fail", "--silent", "--show-error", "--location", "--proto", rule, "--user-agent", "cnf-launcher", "--connect-timeout", "15"]).args(more).arg(url);
+    // (-q: no options of the user's own.)
+    c.args(["-q", "--fail", "--silent", "--show-error", "--location", "--proto", rule, "--user-agent", "cnf-launcher", "--connect-timeout", "15"]).args(more).arg(url);
     let out = c.output().map_err(|e| format!("curl could not be started: {e}"))?;
     if out.status.success() { Ok(out.stdout) } else { Err(format!("GitHub could not be reached. {}", String::from_utf8_lossy(&out.stderr).trim())) }
 }

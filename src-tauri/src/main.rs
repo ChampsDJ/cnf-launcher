@@ -19,6 +19,8 @@ mod screens;
 mod shaders;
 mod skip;
 mod update;
+#[cfg(test)]
+mod hammer;
 
 use ini::Change;
 use serde_json::{Value, json};
@@ -112,7 +114,14 @@ fn set_values(changes: Vec<Change>) -> Result<(), String> {
     if !own.is_empty() {
         ini::apply(&launcher_ini(), &own)?;
     }
-    if cnf.is_empty() { Ok(()) } else { ini::apply(&settings_ini(), &cnf) }
+    if cnf.is_empty() {
+        return Ok(());
+    }
+    // (The player's own file may still be in their folder, if a change of players was cut off. A new one here would be in its way.)
+    if !settings_ini().exists() {
+        players::settle(root())?;
+    }
+    ini::apply(&settings_ini(), &cnf)
 }
 
 /// Chooses a player. Not while the game runs, as it writes saves and settings where the next player's would be.
@@ -134,8 +143,9 @@ fn player_add(name: String) -> Result<u32, String> {
 
 #[tauri::command(async)]
 fn player_rename(id: u32, name: String) -> Result<(), String> {
+    let _start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
     let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-    players::rename(root(), id, &name).map(|_| ())
+    rename_player(root(), id, &name)
 }
 
 #[tauri::command(async)]
@@ -263,7 +273,7 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String>
         set_values(vec![Change { section: "@".into(), key: "mods".into(), value: "on".into() }])?;
         own.push((String::new(), "mods".into(), "on".into()));
     }
-    let on = |k: &str| own.iter().any(|(_, key, v)| key == k && v == "on");
+    let on = |k: &str| is_on(&own, k);
     let no_backup = if own.iter().rev().any(|(_, key, v)| key == "backup_saves" && v == "off") { None } else { saves::back_up_by_itself(root()).err() };
     for (name, value) in environment(&own) {
         match value {
@@ -403,6 +413,23 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String>
     Ok(no_backup)
 }
 
+/// Whether one of the launcher's own options is on.
+fn is_on(own: &[(String, String, String)], k: &str) -> bool {
+    own.iter().rev().find(|(section, key, _)| section.is_empty() && key == k).is_some_and(|(_, _, v)| v == "on")
+}
+
+fn rename_player(root: &Path, id: u32, name: &str) -> Result<(), String> {
+    let of = |p: players::Players| p.list.into_iter().find(|p| p.id == id).map(|p| p.name);
+    let old = of(players::read(root)?);
+    let new = of(players::rename(root, id, name)?);
+    if let (Some(old), Some(new)) = (old, new)
+        && old != new
+    {
+        saves::rename_player(root, &old, &new);
+    }
+    Ok(())
+}
+
 fn newest_log() -> Option<String> {
     let all = std::fs::read_dir(logs()).ok()?.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".log"));
     all.max_by_key(|e| e.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH)).map(|e| e.file_name().to_string_lossy().into_owned())
@@ -527,6 +554,10 @@ fn mods_newest(menyoo: bool) -> Result<String, String> {
     if menyoo { menyoo::newest() } else { mods::newest() }.map(|r| r.version)
 }
 
+/// One download of a mod at a time, as they share a folder.
+#[cfg(windows)]
+static MODDING: Mutex<()> = Mutex::new(());
+
 #[cfg(windows)]
 fn mods_rest() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     let start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
@@ -537,6 +568,7 @@ fn mods_rest() -> Result<std::sync::MutexGuard<'static, ()>, String> {
 #[cfg(windows)]
 #[tauri::command(async)]
 fn mods_install(menyoo: bool) -> Result<(), String> {
+    let _one = MODDING.lock().unwrap_or_else(|e| e.into_inner());
     drop(mods_rest()?);
     let new = if menyoo { menyoo::fetch(root()) } else { mods::fetch(root()) }?;
     let _start = mods_rest()?;
@@ -635,7 +667,14 @@ fn main() {
             }
             w.show()?;
             os::listen(app.handle());
-            std::thread::spawn(|| update::tidy(OWN.get().expect("own path")));
+            std::thread::spawn(|| {
+                #[cfg(windows)]
+                {
+                    let _one = MODDING.lock().unwrap_or_else(|e| e.into_inner());
+                    let _ = std::fs::remove_dir_all(mods::download_folder(root()));
+                }
+                update::tidy(OWN.get().expect("own path"));
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, shaders_prepare, shaders_clear, keys_read, keys_set, keys_mouse, keys_reset, open, backup_saves, backups, backup_restore, fix_stutter, update_find, update_install, release_notes, #[cfg(windows)] mods_read, #[cfg(windows)] mods_newest, #[cfg(windows)] mods_install, #[cfg(windows)] mods_remove, #[cfg(windows)] mods_switch])

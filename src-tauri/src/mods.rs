@@ -130,9 +130,14 @@ impl Drop for Ready {
     }
 }
 
+/// Where a download waits. One that was cut off is deleted when the launcher starts.
+pub fn download_folder(root: &Path) -> PathBuf {
+    root.join("mods-download")
+}
+
 /// Downloads a release and checks it. `unpack` gets the zip and the folder it goes to, and says whether all is there.
 pub fn put_together(root: &Path, r: &Release, unpack: impl FnOnce(&Path, &Path) -> Result<bool, String>) -> Result<Ready, String> {
-    let part = root.join("mods-download");
+    let part = download_folder(root);
     let _ = std::fs::remove_dir_all(&part);
     std::fs::create_dir(&part).map_err(|e| format!("{}: {e}", part.display()))?;
     let ready = Ready { version: r.version.clone(), part };

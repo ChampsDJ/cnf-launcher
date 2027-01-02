@@ -30,6 +30,7 @@ const check = (ok, what) => { checks++; if (!ok) { failed++; console.log('FAIL',
 const stop = () => { app.kill(); try { if (linux) execFileSync('pkill', ['-f', `^${base}/`]); else execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process cnf-launcher -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${exe}' } | Stop-Process -Force`]); } catch {} };
 let ending = false; const end = async (code) => { ending = true; stop(); await sleep(1500); try { fs.rmSync(cnfFolder, { force: true }); fs.rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch {} process.exit(code); };
 process.on('unhandledRejection', (e) => { console.log('FAIL', e); end(1); });
+process.on('exit', () => { if (!ending) stop(); });
 setTimeout(() => { console.log('FAIL took too long'); end(1); }, 12 * 60_000).unref();
 
 // The launcher's page: through the browser's own tools on Windows, through WebDriver on Linux.
@@ -311,7 +312,7 @@ if (!real) {
     };
     const has = (row, name) => until(`document.querySelector('.bind[data-row=${row}]').textContent === '${name}'`, `${row} is not on ${name}`);
     await hear('reload'); await sleep(350); await shot('keys-listening'); await press('t', 'KeyT', 84); await has('reload', 'T');
-    check(/^T = RELOAD/m.test(keysFile()) && /^R = DETONATE/m.test(keysFile()) && keysFile().split('\n').length === usual.split('\n').length, 'the two keys did not trade places in the file');
+    check(/^T = RELOAD/m.test(keysFile()) && /^R = DETONATE/m.test(keysFile()) && keysFile().split('\n').length === usual.split('\n').length, `the two keys did not trade places in the file: ${keysFile().split('\n').length} lines, not ${usual.split('\n').length}; ${keysFile().match(/^[TR] = .*/gm)}`);
     await hear('reload'); await press('n', 'KeyN', 78); await has('reload', 'N'); await has('phone', 'T');
     await js(`[...document.querySelectorAll('.row.changed .back')].find((b) => b.ariaLabel === 'Reset Phone').click()`); await has('phone', 'N'); await has('reload', 'T');
     await hear('reload'); await press('Shift', 'ShiftRight', 16, 2); await has('reload', 'Right Shift');
@@ -396,6 +397,54 @@ if (real) {
   for (let i = 0; i < 1000 && !fs.existsSync(at('bin/seen.txt')); i++) await sleep(100);
   await until(`document.querySelector('#status').textContent.includes('exit code 7')`, 'the second start went wrong', 120000);
   check(text('data/GameSave/from-cnf/save') === 'cnf' && fs.lstatSync(cnfFolder).isSymbolicLink(), 'the folder link did not last');
+}
+
+// ---- hammered: everything asked for at once, then clicks all over the place ----
+if (!real) {
+  await js(`go('display')`); await js(`{const t=document.querySelector('#tabs'),seen=[];for(let i=0;i<14;i++){t.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));seen.push(page)}window.__seen=seen}`);
+  const seen = new Set(await js('__seen')), visible = await js(`TABS.filter((t, i) => !tabs[i].hidden).map((t) => t[0])`); check(seen.size === visible.length && visible.every((x) => seen.has(x)), `the arrow keys lead to ${[...seen]}, and the tabs are ${visible}`);
+  const ids = JSON.parse(text('players/players.json')).list.map((p) => p.id), own = { 1: 'first', 2: 'second', 3: 'third' };
+  for (const id of ids) {
+    await js(`(async () => { await call('player_choose', { id: ${id} }); })()`); fs.rmSync(at('data/GameSave'), { recursive: true, force: true }); fs.mkdirSync(at('data/GameSave/one'), { recursive: true });
+    for (let i = 0; i < 20; i++) fs.writeFileSync(at('data/GameSave/one', `${i}`), own[id]);
+  }
+  fs.rmSync(at('save-backups'), { recursive: true }); await js('reload()');
+  const mixed = async (when) => {
+    for (const id of ids) {
+      const e = await js(`call('player_choose', { id: ${id} }).then(() => '', (e) => e)`), dir = at('data/GameSave/one'), all = fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')) : [];
+      check(!e && all.length === 20 && all.every((s) => s === own[id]), `${when}, player ${id} has ${all.length} saves of ${[...new Set(all)]} ${e}`);
+    }
+    await js(`call('player_choose', { id: 1 })`); await js('reload()');
+  };
+  const odd = await js(`(async () => {
+    let n = 12345; const die = (k) => (n = (n * 1103515245 + 12345) % 2147483648) % k, asks = [], odd = [];
+    const some = [() => call('set_values', { changes: [{ section: 'picture', key: 'bloom', value: String(die(4) / 4) }, { section: '', key: 'hdr', value: ['on', 'off'][die(2)] }, { section: '@', key: 'skip_intro', value: ['on', 'off'][die(2)] }] }),
+      () => call('state'), () => call('sizes'), () => call('backups'), () => call('player_choose', { id: 1 + die(3) }), () => call('player_rename', { id: 1 + die(3), name: 'Name ' + die(9) }), () => call('player_add', { name: '..' }), () => call('player_choose', { id: 99 }),
+      () => call('backup_restore', { name: '../data', automatic: false }), () => call('shaders_clear'), () => call('keys_set', { row: 'reload', key: 65 + die(26) }), () => call('keys_read'), () => call('keys_mouse', { what: 'sensitivity', value: String(1 + die(9) / 10) })];
+    for (let i = 0; i < 900; i++) asks.push(some[die(some.length)]().then(() => '', (e) => String(e)));
+    for (let i = 0; i < 3; i++) asks.push(call('backup_saves').then(() => '', (e) => String(e)));
+    for (const e of await Promise.all(asks)) if (e && !/^(There is a Name|Type a name|There is no such player|That backup is not there)/.test(e)) odd.push(e);
+    return [...new Set(odd)]; })()`);
+  check(!odd.length, `asked for at once, this went wrong: ${odd}`);
+  check(JSON.parse(text('players/players.json')).list.length === ids.length && [/^bloom/gm, /^hdr/gm].every((k) => (text(ini).match(k) ?? []).length <= 1), 'the files are not in order after many changes at once');
+  await mixed('asked for at once'); await js(`call('keys_reset').catch(() => {})`);
+  const clicks = await js(`(async () => {
+    let n = 777, done = 0; const die = (k) => (n = (n * 1103515245 + 12345) % 2147483648) % k;
+    const no = /^(Open|Website|Change|Fix Stutter|Update|Check Now|Prepare|Install|Reinstall|Remove|Release Notes|Back Up|Play|Find)/, until = Date.now() + 15000;
+    while (Date.now() < until && done < 1500) {
+      const open = document.querySelector('dialog[open]'), all = [...(open ?? document).querySelectorAll('button')].filter((b) => !b.disabled && !b.hidden && !b.dataset.win && b.id !== 'play' && !b.closest('[inert]') && (open || !no.test(b.textContent)));
+      const b = all[die(all.length)]; if (!b) { await new Promise((r) => setTimeout(r, 20)); continue; }
+      b.click(); done++;
+      if (die(4) === 0) await new Promise((r) => setTimeout(r, die(25)));
+      if (die(40) === 0) { const s = document.querySelector('#search'); s.value = ['', 'fps', 'x y', '((', 'hdr'][die(5)]; s.dispatchEvent(new Event('input')); }
+      if (die(60) === 0) dispatchEvent(new Event('focus'));
+    }
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close('no')); deaf(); menu(false); await new Promise((r) => setTimeout(r, 2500)); await writing; await reload(); return done; })()`);
+  check(clicks > 300, `only ${clicks} clicks`);
+  const apart = await js(`(async () => { const now = Object.fromEntries(Object.keys(CATALOG).map((k) => [k, get(k)])); take(await call('state')); return Object.keys(now).filter((k) => !same(k, now[k], get(k))); })()`);
+  check(!apart.length && !(await js('info.trouble')) && !(await js(`document.querySelector('main').inert`)), `after ${clicks} clicks the page and the files differ: ${apart} ${await js('info.trouble')}`);
+  await mixed(`after ${clicks} clicks`); await js(`document.querySelector('[data-sky=day]').click(); go('display')`);
+  console.log(`hammered: 900 questions at once, ${clicks} clicks`);
 }
 
 // ---- opened twice: the second one leaves ----

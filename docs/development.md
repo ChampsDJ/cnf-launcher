@@ -33,8 +33,11 @@ on a temporary folder, with a stand-in for CNF, and checks that:
 - an update replaces the launcher, and a wrong download is refused
 - keys can be changed, and Kerosene and Menyoo can be installed, updated and removed, Menyoo only with Kerosene
 - release notes are shown as text only
+- 900 requests at once and hundreds of random clicks mix up no saves
 - a backup comes back whole, and what was there before is kept
 - Play, backups and the "already running" checks work, and animation stops during the game
+
+The code tests also kill the launcher's work on saves at random moments. Set `HAMMER=5` to do that five times as long.
 
 Close CNF and the launcher before you run it.
 

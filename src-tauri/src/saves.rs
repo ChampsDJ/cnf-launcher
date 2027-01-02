@@ -41,9 +41,8 @@ fn copy_whole(from: &Path, to: &Path) -> std::io::Result<u32> {
     if part.exists() {
         std::fs::remove_dir_all(&part)?;
     }
-    let n = copy_dir(from, &part)?;
-    ini::rename(&part, to)?;
-    Ok(n)
+    // (What there is of one that failed goes, as the disk may be full.)
+    copy_dir(from, &part).and_then(|n| ini::rename(&part, to).map(|_| n)).inspect_err(|_| drop(std::fs::remove_dir_all(&part)))
 }
 
 /// Whether two folders have the same files with the same contents.
@@ -106,7 +105,9 @@ pub fn back_up_by_itself(root: &Path) -> Result<bool, String> {
     let who = players::read(root)?;
     let mine = || -> Vec<String> {
         let mut all: Vec<String> = names(&at).into_iter().filter(|n| named(n).is_some_and(|(_, of)| of == who.now())).collect();
-        all.sort();
+        // (Oldest first. One from the future was made while the PC's clock was wrong, or it is now: those go before the others.)
+        let now = os::stamp();
+        all.sort_by(|a, b| (a[..19] <= now[..], a).cmp(&(b[..19] <= now[..], b)));
         all
     };
     let failed = |e: std::io::Error| format!("The saves could not be backed up: {e}");
@@ -147,6 +148,19 @@ pub fn list(root: &Path) -> Vec<Backup> {
     all
 }
 
+/// A player has another name now: their backups get it too. Else they would be nobody's, or those of the next player with the old name.
+pub fn rename_player(root: &Path, old: &str, new: &str) {
+    for at in [folder(root, false), folder(root, true)] {
+        for name in names(&at) {
+            if let Some((when, who)) = named(&name)
+                && who == old
+            {
+                let _ = ini::rename(&at.join(&name), &at.join(format!("{when} {new}")));
+            }
+        }
+    }
+}
+
 /// Puts right what an interrupted restore() left: the saves that were there come back if the new ones aren't in place.
 pub fn settle(root: &Path) -> Result<(), String> {
     let (now, coming, going) = (saves(root), root.join("data").join(COMING), root.join("data").join(GOING));
@@ -173,9 +187,10 @@ pub fn restore(root: &Path, name: &str, automatic: bool) -> Result<(), String> {
     let (now, coming, going) = (saves(root), root.join("data").join(COMING), root.join("data").join(GOING));
     let failed = |e: std::io::Error| format!("The backup could not be put back, and nothing was changed: {e}");
     // (All that can fail for long comes first: then two folders change their names.)
-    if copy_dir(&from, &coming).map_err(failed)? == 0 {
+    let copied = copy_dir(&from, &coming).map_err(failed);
+    if !matches!(copied, Ok(1..)) {
         let _ = std::fs::remove_dir_all(&coming);
-        return Err("That backup is empty, so nothing was changed.".into());
+        return Err(copied.err().unwrap_or_else(|| "That backup is empty, so nothing was changed.".into()));
     }
     if now.is_dir() {
         if let Err(e) = back_up(root).and_then(|_| ini::rename(&now, &going).map_err(failed)) {

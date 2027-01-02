@@ -10,7 +10,7 @@ const TABS = PAGES;
 // ---- values ----
 const number = (v) => (v === 'off' ? 0 : Number(v));
 const same = (k, a, b) => (CATALOG[k].t === 'slider' ? number(a) === number(b) : a === b);
-const get = (k) => values[k] ?? CATALOG[k].d;
+const get = (k) => values[k] ?? CATALOG[k]?.d; // (None: it isn't for this system.)
 const changed = (k) => !same(k, get(k), CATALOG[k].d);
 const shown = (k, v) => {
   const c = CATALOG[k];
@@ -193,7 +193,7 @@ function gamePage() {
 let bound = null, hearing = null;
 const SAY = { CapsLock: 'Caps Lock', PageUp: 'Page Up', PageDown: 'Page Down', LShift: 'Left Shift', RShift: 'Right Shift', LCtrl: 'Left Ctrl', RCtrl: 'Right Ctrl', LAlt: 'Left Alt', RAlt: 'Right Alt', Semicolon: ';', Equals: '=', Comma: ',', Minus: '-', Period: '.', Slash: '/', Grave: '`', LBracket: '[', Backslash: '\\', RBracket: ']', Quote: "'", Left: 'Left Arrow', Right: 'Right Arrow', Up: 'Up Arrow', Down: 'Down Arrow', Mouse3: 'Middle Mouse', Mouse4: 'Mouse 4', Mouse5: 'Mouse 5', NumMul: 'Num *', NumAdd: 'Num +', NumSub: 'Num -', NumDecimal: 'Num .', NumDiv: 'Num /' };
 const keyName = (n) => (!n ? 'Changed by Hand' : SAY[n] ?? n.replace(/^Num(\d)$/, 'Num $1'));
-async function keysRead() { bound = await call('keys_read'); draw(); }
+async function keysRead() { try { bound = await call('keys_read'); draw(); } catch (e) { toast(e); } }
 function deaf() { if (!hearing) return; const b = hearing.button; b.classList.remove('hears'); b.textContent = b.dataset.name; hearing = null; }
 function hear(row, label, button) {
   const again = hearing?.button === button;
@@ -326,6 +326,7 @@ const long = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) 
 // ---- backups: the list, and putting one back ----
 const day = ({ when }) => { const [y, mo, d, h, m, s] = when.match(/\d+/g); return new Date(y, mo - 1, d, h, m, s).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }); };
 async function backups() {
+  if (!info.players) return toast(info.trouble);
   const all = await call('backups'), mine = info.players.list.length > 1 ? `${playing().name}'s saves` : 'your saves';
   $('backupsfor').textContent = all.length ? `A backup takes the place of ${mine}. Those are backed up first, so you can go back.` : 'There are no backups yet.';
   $('copies').replaceChildren(...(all.length ? [el('div', { className: 'rows' }, ...all.map((c) => el('div', { className: 'row' },
@@ -384,6 +385,7 @@ $('tabs').append(...tabs);
 const presets = Object.keys(PRESETS).map((n) => el('button', { textContent: n, onclick: () => save({ ...PRESETS[n] }) }));
 $('presets').append(...presets);
 
+let starting = false; // (Play was pressed, and the game isn't there yet.)
 let there = null, word = ''; // (word: what Play is doing before the game is there)
 const mineOf = (id) => keys(PAGES.find((x) => x[0] === id)).filter((k) => changed(k) && k !== '@keyboard');
 function draw(way = 0) {
@@ -451,7 +453,7 @@ function draw(way = 0) {
   if (!$('update').disabled) $('update').textContent = `Update to v${newer}`;
   if (!info.running) word = '';
   still();
-  $('play').disabled = !!info.running;
+  $('play').disabled = !!info.running || starting;
   $('word').textContent = info.running ? 'Running' : info.problem ? 'Find the Game' : 'Play';
   $('play').classList.toggle('long', !info.running && !!info.problem);
   const bad = !info.running && (info.trouble || info.problem);
@@ -464,7 +466,7 @@ function go(id) {
   page = id; told = null;
   $('search').value = ''; $('only').checked = false;
   draw(way);
-  if (id === 'controls' && info.keyboard) keysRead().catch(toast);
+  if (id === 'controls' && info.keyboard) keysRead();
   if (id === 'mods') modsRead().catch(toast);
   if (id === 'game') call('sizes').then((s) => { sizes = s; if (page === 'game') draw(); });
 }
@@ -575,6 +577,9 @@ function edit(p) {
 async function choose(id) {
   menu(false);
   if (id === info.players.active) return;
+  // (Nothing is changed meanwhile: it would go to the other player's settings.)
+  const shut = (on) => { document.querySelector('main').inert = $('desk').inert = on; };
+  shut(true);
   await writing;
   try {
     await call('player_choose', { id });
@@ -582,7 +587,7 @@ async function choose(id) {
     undos = []; sizes = null;
     await reload();
     toast(`Now playing as ${playing().name}.`, true);
-  } catch (e) { toast(e); await reload(); }
+  } catch (e) { toast(e); await reload(); } finally { shut(false); }
   if (page === 'game') call('sizes').then((s) => { sizes = s; draw(); });
 }
 $('whonow').onclick = () => menu($('whomenu').hidden);
@@ -596,10 +601,12 @@ document.addEventListener('visibilitychange', still);
 // ---- start ----
 $('play').onclick = async () => {
   if (info.problem) { try { await call('pick_game'); } catch (e) { toast(e); } return reload(); }
-  $('play').disabled = true;
+  if (starting) return;
+  starting = $('play').disabled = true;
   await writing;
   document.body.classList.add('still');
-  try { const trouble = await call('play'); if (trouble) toast(trouble); info.running = true; info.last = null; draw(); } catch (e) { toast(e); await reload(); }
+  try { const trouble = await call('play'); if (trouble) toast(trouble); info.running = true; info.last = null; } catch (e) { toast(e); await reload(); }
+  starting = false; draw();
 };
 $('undo').onclick = undo;
 $('search').oninput = () => { draw(); $('list').scrollTop = 0; };
@@ -607,7 +614,8 @@ $('only').onchange = () => { draw(); $('list').scrollTop = 0; };
 $('tabs').onkeydown = (e) => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step) return;
-  go(TABS[(TABS.findIndex((t) => t[0] === page) + step + TABS.length) % TABS.length][0]);
+  const seen = TABS.filter((_, i) => !tabs[i].hidden);
+  go(seen[(seen.findIndex((t) => t[0] === page) + step + seen.length) % seen.length][0]);
   document.querySelector('#tabs [aria-selected=true]').focus();
 };
 addEventListener('keydown', (e) => {
@@ -640,6 +648,6 @@ addEventListener('resize', () => {
 T.event.listen('game', () => reload());
 T.event.listen('note', (e) => { word = e.payload; if (info.running) draw(); });
 // The game's own menu may have changed the file meanwhile. An open list or a slider in use is not drawn over.
-addEventListener('focus', () => writing.then(() => { if (!document.activeElement?.matches('select, input[type=range]')) { reload(); if (page === 'controls' && info.keyboard) keysRead().catch(toast); if (page === 'mods' && !busy) modsRead().catch(toast); } }));
+addEventListener('focus', () => writing.then(() => { if (!document.activeElement?.matches('select, input[type=range]')) { reload(); if (page === 'controls' && info.keyboard) keysRead(); if (page === 'mods' && !busy) modsRead().catch(toast); } }));
 setInterval(async () => { const r = await call('running').catch(() => info.running); if (r !== info.running) reload(); }, 3000);
 reload().then(() => { if (get('@check_updates') === 'on') look().catch(() => {}); });

@@ -81,7 +81,7 @@ release must stay too, because Linux 1.0 and 1.0.1 only look for `linux-v` tags.
 - Menyoo DX12 (MIT, online co-op) is downloaded from its GitHub releases too: `dxgi.dll` from the `Menyoo-Online` zip, put in `mods\` as
   `Menyoo.asi`, which ViceHook loads. The launcher only allows it with Kerosene. Its usual key F7 and also F8 are Kerosene's, so the
   launcher sets F12 and moves its menu to the right. Version 4.3.2 was tried in the real game on Windows: its menu, a session and its
-  own pretend player work. Two real PCs, the code servers, story co-op and Linux are not tried yet.
+  own pretend player work. Two real PCs, the code servers, and story co-op are not tried yet.
 - TrueKeys is GPL version 3 only. Kerosene and ViceHook aren't in the repo. Kerosene is downloaded from its GitHub releases.
 - The default keys are the same as in Darner. Keep them that way.
 
@@ -112,10 +112,11 @@ about 5 seconds later.
 
 **Left for the Owner to Try**
 
-- Real keys: walking, aiming, driving, menus, a changed key, and a controller plugged in meanwhile
-- Kerosene's and Menyoo's menus (**F7** and **F12**), and a Menyoo session with a second PC, which may run Windows
+- A Menyoo session with a second PC, which may run Windows
+- A changed key, and a controller plugged in while playing with the keyboard
 - A whole evening with a controller, without the PC going to sleep
 
+The owner has played with real keys, Kerosene and Menyoo on Linux, and they work.
 The display changes work on the owner's PC with two monitors, under KDE with Wayland. X11 isn't tried.
 
 If a mod causes trouble: Kerosene's `src/wine.cpp` lists what differs under Wine, such as menu keys that don't arrive under Gamescope.

@@ -83,6 +83,8 @@ if(R(q('#sky')).right>R(q('#whonow')).left)o.push('theme switch over the player'
 for(const e of document.querySelectorAll('.row'))for(const c of e.querySelectorAll('*')){const r=R(c),b=R(e);if(r.width&&(r.right>b.right+1||r.left<b.left-1||r.bottom>b.bottom+1||r.top<b.top-1)){o.push(e.dataset.key+' sticks out');break;}}
 const t=[...document.querySelectorAll('#tabs button')].filter((b)=>!b.hidden);for(let i=1;i<t.length;i++)if(R(t[i]).left<R(t[i-1]).right-1)o.push('tabs overlap');
 if(document.documentElement.scrollWidth>W||document.documentElement.scrollHeight>H)o.push('page scrolls');return o.join('; ')})()`;
+// (On a slow PC, what slides and fades is not where it goes yet after that time. What never ends doesn't count.)
+const settled = async (ms) => { await sleep(ms); for (let i = 0; i < 100 && await js(`document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity)`); i++) await sleep(100); };
 const ini = 'data/settings.ini';
 if (!real) {
 
@@ -153,7 +155,7 @@ console.log('hover: checked');
 await js(`go('display')`);
 for (const [w, h] of [[1020, 540], [1097, 570], [1020, 640], [1180, 740], [1600, 900], [1920, 1032], [2560, 1392], [3440, 1392], [1020, 1392]]) {
   await size(w, h);
-  for (const n of ['day', 'night', 'party']) { await js(`document.querySelector('[data-sky=${n}]').click()`); await sleep(700); const r = await js(fits); check(!r, `${w}x${h} ${n}: ${r}`); if (w === 1180 || h === 640 || h === 540) await shot(`${w}x${h}-${n}`); }
+  for (const n of ['day', 'night', 'party']) { await js(`document.querySelector('[data-sky=${n}]').click()`); await settled(700); const r = await js(fits); check(!r, `${w}x${h} ${n}: ${r}`); if (w === 1180 || h === 640 || h === 540) await shot(`${w}x${h}-${n}`); }
 }
 await size(1180, 740); await sleep(300);
 console.log('window sizes: 9, in 3 themes');
@@ -344,7 +346,7 @@ if (!real) {
     fs.writeFileSync(at('keyboard/truekeys.ini'), '[native]\nK = PHONE\n'); await js(`go('display'); go('controls')`); await has('phone', 'K');
     check(await js(`document.querySelector('.bind[data-row=reload]').disabled && !document.querySelector('.bind[data-row=phone]').disabled`), 'a key missing in the file can be clicked');
     fs.writeFileSync(at('keyboard/truekeys.ini'), usual);
-    for (const sky of ['day', 'night']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await js(`document.querySelector('[data-sky=${sky}]').click(); go('display'); go('controls')`); await has('reload', 'R'); await size(w, h); await sleep(400); const r = await js(fits); check(!r, `Controls tab, ${sky}, ${w}x${h}: ${r}`); await shot(`keys-${sky}-${w}`); }
+    for (const sky of ['day', 'night']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await js(`document.querySelector('[data-sky=${sky}]').click(); go('display'); go('controls')`); await has('reload', 'R'); await size(w, h); await settled(400); const r = await js(fits); check(!r, `Controls tab, ${sky}, ${w}x${h}: ${r}`); await shot(`keys-${sky}-${w}`); }
     await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740);
     console.log('keys: checked');
 
@@ -356,7 +358,7 @@ if (!real) {
     };
     const button = (name) => js(`[...document.querySelectorAll('#list button')].find((b) => b.textContent === '${name}').click()`), yes = () => js(`document.querySelector('#ask [value=yes]').click()`);
     const listed = (t) => until(`document.querySelector('#list').textContent.includes(${JSON.stringify(t)})`, `the Mods tab does not say: ${t}`);
-    const look = async (name) => { for (const sky of ['day', 'night']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await js(`document.querySelector('[data-sky=${sky}]').click()`); await size(w, h); await sleep(400); const r = await js(fits); check(!r, `${name}, ${sky}, ${w}x${h}: ${r}`); await shot(`${name}-${sky}-${w}`); } await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740); };
+    const look = async (name) => { for (const sky of ['day', 'night']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await js(`document.querySelector('[data-sky=${sky}]').click()`); await size(w, h); await settled(400); const r = await js(fits); check(!r, `${name}, ${sky}, ${w}x${h}: ${r}`); await shot(`${name}-${sky}-${w}`); } await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740); };
     await js(`go('mods')`); await listed('Install Kerosene first'); await look('mods-none');
     const its = (name) => js(`document.querySelector('#list [aria-label="${name}"]').click()`), blocked = (name) => js(`document.querySelector('#list [aria-label="${name}"]').disabled`);
     await listed('Needs Kerosene. Install that first.'); check(await blocked('Install Menyoo') && !(await blocked('Install Kerosene')), 'Menyoo can be installed without Kerosene');
@@ -470,8 +472,8 @@ check(await js('look()') === null && await js(`document.querySelector('#update')
 if (linux) { fs.mkdirSync(path.join(base, 'pack')); fs.writeFileSync(path.join(base, 'pack/cnf-launcher'), later, { mode: 0o755 }); execFileSync('tar', ['-czf', path.join(base, 'pack.tar.gz'), '-C', path.join(base, 'pack'), 'cnf-launcher']); file = fs.readFileSync(path.join(base, 'pack.tar.gz')); } else file = later;
 release('0'.repeat(64)); check(await js('look()') === '9.9', 'the newer version is not found');
 await js(`document.querySelector('[data-sky=day]').click()`);
-for (const [w, h] of [[1020, 540], [1180, 740]]) { await size(w, h); await sleep(300); const r = await js(fits); check(!r, `with an update, ${w}x${h}: ${r}`); await shot(`update-${w}`); }
-for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await size(w, h); await js(`go('game')`); await sleep(400); const r = await js(fits); check(!r, `Game tab, ${w}x${h}: ${r}`); await shot(`game-tab-${w}`); await js(`document.querySelector('#list').scrollTop = 330`); await shot(`game-tab-${w}-more`); }
+for (const [w, h] of [[1020, 540], [1180, 740]]) { await size(w, h); await settled(300); const r = await js(fits); check(!r, `with an update, ${w}x${h}: ${r}`); await shot(`update-${w}`); }
+for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await size(w, h); await js(`go('game')`); await settled(400); const r = await js(fits); check(!r, `Game tab, ${w}x${h}: ${r}`); await shot(`game-tab-${w}`); await js(`document.querySelector('#list').scrollTop = 330`); await shot(`game-tab-${w}-more`); }
 // ---- release notes: in the launcher, this system's only, with nothing but text from GitHub ----
 {
   const mine = { name: asset }, had = releases, now = (await js('info.version')), body = fs.readFileSync(new URL('../docs/release-notes.md', import.meta.url), 'utf8');

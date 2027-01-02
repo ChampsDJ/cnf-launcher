@@ -26,7 +26,7 @@ if (linux) delete env.LOCALAPPDATA;
 // (What systemd is asked, written down: GitHub's machines have nobody logged in to ask it for.)
 if (linux) { fs.mkdirSync(path.join(base, 'tools')); fs.writeFileSync(path.join(base, 'tools/systemd-inhibit'), `#!/usr/bin/env bash\necho "$@" >> '${base}/awake.txt'\nwhile [[ $1 == --* ]]; do shift; done\n"$@"\necho over >> '${base}/awake.txt'\n`, { mode: 0o755 }); env.PATH = `${path.join(base, 'tools')}:${env.PATH}`; }
 // A folder as cnf is told of it: on Linux it is in Wine's drive Z. And a zip of what is in a folder.
-const told = (p) => (linux ? `Z:${p.replaceAll('/', '\\')}` : p), zip = (to, from) => (linux ? execFileSync('python3', ['-m', 'zipfile', '-c', to, ...fs.readdirSync(from)], { cwd: from }) : execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', to, '-C', from, '.']));
+const told = (p) => (linux ? `Z:${p.replaceAll('/', '\\')}` : p), zip = (to, from) => (linux ? execFileSync('python3', ['-m', 'zipfile', '-c', to, ...fs.readdirSync(from)], { cwd: from }) : execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', to, '-C', from, ...fs.readdirSync(from)]));
 const app = linux ? spawn('WebKitWebDriver', [`--port=${port}`], { env, stdio: 'inherit' }) : spawn(exe, [], { env });
 const problems = []; let failed = 0, checks = 0;
 const check = (ok, what) => { checks++; if (!ok) { failed++; console.log('FAIL', what); } };

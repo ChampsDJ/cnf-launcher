@@ -94,8 +94,8 @@ release must stay too, because Linux 1.0 and 1.0.1 only look for `linux-v` tags.
 **Before You Change Anything**
 
 - See that the newest Windows and Linux runs on GitHub pass for this branch. If one failed, fix that first.
-- Run every test here too: [All of It on Linux](docs/development.md#all-of-it-on-linux) has the packages and commands. They passed on
-  GitHub's Ubuntu, and haven't been tried on Arch or CachyOS.
+- Run every test here too: [All of It on Linux](docs/development.md#all-of-it-on-linux) has the packages and commands. GitHub
+  runs them on Ubuntu. They haven't been tried on Arch or CachyOS.
 - The owner wants each new part poked and prodded as on Windows: reviewed, hammered, tried in the real game, and with tests that stay.
 - One check failed once on Windows and never again: "the two keys did not trade places in the file". It says more now if it does.
 

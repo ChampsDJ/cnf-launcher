@@ -1,6 +1,6 @@
 [package]
 name = "cnf-launcher"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 description = "Unofficial launcher for CNF 2.0"
 repository = "https://github.com/ChampsDJ/cnf-launcher"

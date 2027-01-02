@@ -5,24 +5,18 @@ commands and a table of what's where. This file has what isn't there: the rules,
 
 ## Where Things Stand
 
-Version **1.1** is released for Windows and Linux. The next version is on the branch **`saves-and-play-time`**, not on `main`:
-
-- Restoring backups, automatic backups, play time and the Photos button. Not tried with the real game on Linux yet.
-- Menyoo in the Mods tab, for online co-op. [Mods and Multiplayer](docs/mods.md) says how it's used.
-- Linux has what only Windows had: Keyboard and Mouse, Mods, Skip Start Screen Button, and Prepare Shaders that closes the game.
-- On Linux, the PC stays awake during the game.
-- A full review of the code, and stress tests that stay: `src-tauri/src/hammer.rs`, and "hammered" in `tests/run.mjs`.
-
-**The baton is with Linux now.** The owner works on both systems in turn. Switch to that branch after cloning, and go on at
-[Next: Linux](#next-linux).
+Version **1.2** is the newest, for Windows and Linux. `main` has everything in it. The owner works on both systems in turn, so pull before you
+start, on either side.
 
 | Version | What Came With It |
 | --- | --- |
 | **1.0** | Every CNF setting, console presets, players with their own saves, backups, Skip Intro Video, themes, updates. Linux followed the same day |
 | **1.0.1** | The picker asks for the game's folder instead of its `.exe` |
 | **1.1** | Keyboard and Mouse, Mods, Screen, Prepare and Clear Shaders, Skip Start Screen Button, six bigger tabs, release notes in the launcher, one release for both systems |
+| **1.2** | Restoring backups, automatic backups, play time, Photos, Menyoo. Linux has Keyboard and Mouse, Mods and Skip Start Screen Button, and stays awake during the game |
 
-**In 1.1, Keyboard and Mouse, Mods and Skip Start Screen Button are Windows only.** From the next version on, both systems have them.
+A full review of the code came with 1.2, and stress tests that stay: `src-tauri/src/hammer.rs`, and "hammered" in `tests/run.mjs`.
+
 Only Fix Stutter and MFG Unlocker stay Windows only: they are for Windows' NVIDIA driver and DLLs.
 
 ## Rules
@@ -101,7 +95,7 @@ CNF is a Windows program there too, under the GE-Proton that CNF's own `proton.s
 desktop (`org.freedesktop.ScreenSaver`) and systemd (`systemd-inhibit`, which goes on if the launcher is closed). KDE follows either one,
 about 5 seconds later.
 
-## Next: Linux
+## Working on Linux
 
 **Where to Work**
 
@@ -135,8 +129,6 @@ dbus-run-session kwin_wayland --virtual --width 1280 --height 720 --xwayland --n
 
 Unset `NoDefaultCurrentDirectoryInExePath` first, which some agents' shells set. With it, Wine can't find `cnf.exe`.
 
-Don't release it until the owner has tried it.
-
 ## Traps
 
 - **Dates:** backups are put in order by the time in their names. A PC's clock can be wrong, so names from the future count as the oldest.
@@ -155,7 +147,8 @@ Don't release it until the owner has tried it.
 
 ## Not Tested Yet
 
-- Real key presses, including changed keys, in the released 1.1
+- Changed keys in the real game
+- Restoring a backup in the real game on Linux
 - A DualSense with Keyboard and Mouse turned on
 - The monitor fix under X11 on a real PC
 - Menyoo between two real PCs, its code servers, and story co-op

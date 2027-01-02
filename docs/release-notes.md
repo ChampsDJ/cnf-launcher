@@ -2,23 +2,23 @@
 
 **[Quick Start](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/quick-start.md)** · **[Install](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/install.md)** · **[Troubleshooting](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/troubleshooting.md)** · **[FAQ](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/faq.md)** · **[Development](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/development.md)**
 
-## New in 1.1
+## New in 1.2
 
-- **Keyboard and Mouse:** play without a controller. Click any key on the **Controls** tab to change it, set your mouse speeds, and
-  switch to a controller and back whenever you like. Windows only.
-- **Mods:** install Kerosene with one click. Your saves are backed up first, and **F7** opens its menu in the game. Other `.asi`
-  mods get their own on and off switches. Windows only, for story mode.
-- **Pick Your Screen:** choose which monitor the game opens on, under **Display**. It opens on your main display unless you change it.
-- **Prepare Shaders:** build them before you play. **Clear Shader Cache** is there too, if graphics look wrong.
-- **Skip Start Screen Button:** with Skip Intro Video, **Play** takes you straight into the game. Windows only.
-- **Six Bigger Tabs:** Display, Graphics, Controls, Mods, Advanced and Game. Every setting is still there.
-- **Release Notes in the Launcher:** no more browser. You may be reading them there now.
-- **One Release for Both:** Windows and Linux now share the same release, and each launcher updates to the right file.
+- **Restore Your Saves:** pick any backup on the **Game** tab and put it back. Your current saves are backed up first.
+- **Automatic Backups:** your saves are backed up when you press **Play**, if they changed. The newest 10 of each player are kept.
+- **Play Time:** see how long each player has played, on the **Game** tab.
+- **Photos:** one button opens the photos you saved on the phone in the game.
+- **Menyoo:** online co-op, each on your own PC. Install it on the **Mods** tab, next to Kerosene, which it needs, and press **F12** in the
+  game. It's new, and hasn't been tried much between two PCs yet.
+  [Mods and Multiplayer](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/mods.md) shows how.
+- **Linux Catches Up:** Keyboard and Mouse, Mods and Skip Start Screen Button now work on Linux too. Prepare Shaders starts and closes the
+  game by itself there.
 
 ## Fixed
 
-- **Wrong Monitor on Linux:** the game could open on a smaller second monitor when the system didn't name a main one. It now takes the
-  largest, and you can pick one yourself.
+- **Going to Sleep on Linux:** the PC no longer goes to sleep while you play with a controller.
+- **Reset All Keys:** using it twice in a row no longer loses the copy of your own keys.
+- **Stuck Options:** an option that was in `launcher.ini` twice can be turned off again.
 
 Coming from an earlier version? Click **Update** in the launcher. Your players, saves and settings stay.
 
@@ -26,6 +26,7 @@ Coming from an earlier version? Click **Update** in the launcher. Your players, 
 
 Keyboard and Mouse is [TrueKeys](https://github.com/FiveNine/truekeys) by FiveNine. [Kerosene](https://github.com/ACDevkit/Kerosene)
 is by ACDevkit, and runs on [ViceHook](https://github.com/0x000NULL/vicehook) by 0x000NULL.
+[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) is by joeplenty.
 
 ## Get Started
 

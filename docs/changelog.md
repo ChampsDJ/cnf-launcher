@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [All Releases](https://github.com/ChampsDJ/cnf-launcher/releases)
 
-## Next Version
+## 1.2 (January 2, 2027)
 
 **New on Windows and Linux**
 
@@ -10,7 +10,6 @@
 - **Back Up Saves Before Playing** keeps the newest 10 automatic backups of each player
 - **Play Time** for each player on the **Game** tab
 - **Photos** opens the photos you saved on the phone in the game
-
 - **Menyoo:** online co-op from the **Mods** tab. It needs Kerosene, and **F12** opens its menu
 
 **New on Linux**

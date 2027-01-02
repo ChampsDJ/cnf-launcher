@@ -25,8 +25,8 @@
 | --- | --- |
 | Display | Screen, resolution, FPS limit, upscaling, frame generation, the performance overlay |
 | Graphics | Visual quality, piece by piece: lighting, world, effects |
-| Controls | Controller settings, keyboard and mouse, and your keys (keys on Windows only) |
-| Mods | Kerosene, Menyoo and other mods (Windows only) |
+| Controls | Controller settings, keyboard and mouse, and your keys |
+| Mods | Kerosene, Menyoo and other mods |
 | Advanced | Performance, cache sizes, troubleshooting, experimental options |
 | Game | Intro video, shaders, launcher updates, game file, saves, folders |
 
@@ -42,7 +42,7 @@ Under **Display**, try a faster upscaling quality or a lower resolution. Then tr
 
 ## Keyboard and Mouse
 
-Windows only. Turn on **Controls > Keyboard and Mouse**, then press **Play**.
+Turn on **Controls > Keyboard and Mouse**, then press **Play**.
 
 - **Change a Key:** click it in the list, then press the new key or mouse button. <kbd>Esc</kbd> cancels.
 - **Mouse Speed:** set it for looking around and for aiming.
@@ -53,7 +53,7 @@ Windows only. Turn on **Controls > Keyboard and Mouse**, then press **Play**.
 
 ## Mods and Multiplayer
 
-Windows only. Full steps are in [Mods and Multiplayer](mods.md).
+Full steps are in [Mods and Multiplayer](mods.md).
 
 - **[Kerosene](mods.md#kerosene):** a menu for story mode. Click **Install** in the **Mods** tab, press **Play**, and press
   <kbd>F7</kbd> in the game.
@@ -63,7 +63,7 @@ Windows only. Full steps are in [Mods and Multiplayer](mods.md).
 ## Shaders
 
 On the **Game** tab, **Prepare Shaders** opens the game, builds the shaders that are missing, and closes it again. The first time can
-take 10 minutes or more. On Linux, press the start button yourself, and close the game when the launcher says it's done.
+take 10 minutes or more.
 
 **Clear Shader Cache** deletes them all. Use it if graphics look wrong.
 

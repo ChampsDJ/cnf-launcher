@@ -1,6 +1,6 @@
 //! Mods: Kerosene, the story mode menu, with ViceHook, which loads it and the other .asi mods beside it (Menyoo is in menyoo.rs). They are in mods\ in the play
 //! folder, where Kerosene's own installer puts them too. The launcher downloads Kerosene from its releases on GitHub; the add-on in
-//! keyboard/ loads ViceHook into the game. Windows only.
+//! keyboard/ loads ViceHook into the game.
 use crate::{ini, menyoo, os, update};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -148,8 +148,7 @@ pub fn put_together(root: &Path, r: &Release, unpack: impl FnOnce(&Path, &Path) 
 
 pub fn fetch(root: &Path) -> Result<Ready, String> {
     put_together(root, &newest()?, |zip, part| {
-        let out = os::tool("tar").arg("-xf").arg(zip).arg("-C").arg(part).args(["mods", "licenses"]).output().map_err(|e| format!("tar: {e}"))?;
-        Ok(out.status.success() && [HOOK, MENU].iter().all(|f| part.join("mods").join(f).is_file()))
+        Ok(os::unzip(zip, part, &["mods", "licenses"], 0)? && [HOOK, MENU].iter().all(|f| part.join("mods").join(f).is_file()))
     })
 }
 

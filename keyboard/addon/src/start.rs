@@ -15,6 +15,35 @@ const A: u16 = 0x1000;
 unsafe extern "system" {
     fn GetForegroundWindow() -> usize;
     fn GetWindowThreadProcessId(window: usize, process: *mut u32) -> u32;
+    fn EnumWindows(each: extern "system" fn(usize, isize) -> i32, with: isize) -> i32;
+    fn IsWindowVisible(window: usize) -> i32;
+    fn PostMessageW(window: usize, message: u32, w: usize, l: isize) -> i32;
+}
+
+/// As the window's X does, for every window of the game.
+extern "system" fn close(window: usize, _: isize) -> i32 {
+    const WM_CLOSE: u32 = 0x10;
+    let mut of = 0;
+    // SAFETY: Windows checks the handle; a number is written to the place given.
+    unsafe {
+        GetWindowThreadProcessId(window, &mut of);
+        if of == std::process::id() && IsWindowVisible(window) != 0 {
+            PostMessageW(window, WM_CLOSE, 0, 0);
+        }
+    }
+    1
+}
+
+/// On Linux the launcher can't reach the game's window. There it asks by a file, once the shaders are built.
+fn close_when_asked(logs: &Path) {
+    let asked = logs.join("launcher-close.txt");
+    loop {
+        if asked.exists() && std::fs::remove_file(&asked).is_ok() {
+            // SAFETY: the function has the form EnumWindows calls.
+            unsafe { EnumWindows(close, 0) };
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
 }
 
 /// Whether the game is in front. Else cnf doesn't listen to controllers.
@@ -86,6 +115,10 @@ pub fn begin() {
             && let Some(logs) = std::env::var_os("CNF_LOG_DIR")
         {
             MAY.store(keyboard || how == "always", Ordering::Release);
+            if how == "always" {
+                let logs = logs.clone();
+                std::thread::spawn(move || close_when_asked(Path::new(&logs)));
+            }
             std::thread::spawn(move || watch(Path::new(&logs)));
         }
     });

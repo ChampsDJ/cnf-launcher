@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Quick Start](quick-start.md) · [Troubleshooting](troubleshooting.md)
 
-Everything here is for Windows, and is set up in the launcher's **Mods** tab.
+Everything here is set up in the launcher's **Mods** tab, on Windows and Linux.
 
 | Part | What It Does |
 | --- | --- |
@@ -47,7 +47,7 @@ screen.
 
 ### What Every Player Needs
 
-- Their own Windows PC, with their own game files and CNF
+- Their own PC, with their own game files and CNF
 - This launcher, with Kerosene and Menyoo installed
 - The same version of Menyoo. The **Mods** tab shows it
 
@@ -59,7 +59,7 @@ Do this on every PC:
 2. Click **Install** next to Menyoo in the **Mods** tab.
 3. Press **Play**, and load your game until you can walk around.
 4. Press <kbd>F12</kbd> to open Menyoo's menu, or <kbd>RB</kbd>+<kbd>Down</kbd> (R1+Down) on a controller. Open **Online**.
-5. Windows asks whether CNF may use your network. Allow it on **private networks**. If you can't see the question, press
+5. On Windows, you're asked whether CNF may use your network. Allow it on **private networks**. If you can't see the question, press
    <kbd>Alt</kbd>+<kbd>Tab</kbd>.
 
 ### Start a Session
@@ -101,7 +101,7 @@ To stop, pick **Leave Session**.
 | --- | --- |
 | **<kbd>F12</kbd> Does Nothing** | Kerosene has to be installed, and **Load Mods** and Menyoo's own switch have to be on. Then start the game again. |
 | **Install Is Gray** | Install Kerosene first. |
-| **The Host Isn't in the List** | Both PCs have to be on the same network. In Windows, your network has to be set to **Private**, and CNF has to be allowed through the firewall on both PCs. Then pick **Scan / Refresh Lobbies**. |
+| **The Host Isn't in the List** | Both PCs have to be on the same network. In Windows, your network has to be set to **Private**, and CNF has to be allowed through the firewall on both PCs. On Linux, a firewall has to let CNF through too. Then pick **Scan / Refresh Lobbies**. |
 | **The Code Doesn't Work** | Check that both have the same version of Menyoo, and that the host is still in the session. |
 | **The Game Crashes** | Turn Menyoo off in the **Mods** tab, and see whether it still does. |
 

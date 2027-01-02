@@ -49,7 +49,7 @@ connect directly can see each other's internet address.
 
 #### Can We Play Together?
 
-**Yes, with Menyoo, on Windows.** Each player needs their own PC, game files and CNF, and Menyoo needs Kerosene. See
+**Yes, with Menyoo.** Each player needs their own PC, game files and CNF, and Menyoo needs Kerosene. See
 [Multiplayer](mods.md#multiplayer).
 
 #### Does It Run on Linux?
@@ -124,7 +124,7 @@ XInput, DualShock 4 and DualSense, over USB or Bluetooth.
 
 #### Can I Play With a Keyboard and Mouse?
 
-**Yes, on Windows.** Turn on **Controls > Keyboard and Mouse**. You can change every key there. See
+**Yes.** Turn on **Controls > Keyboard and Mouse**. You can change every key there. See
 [Keyboard and Mouse](quick-start.md#keyboard-and-mouse).
 
 #### How Much Space Does It Use?
@@ -147,5 +147,5 @@ in the `tools` folder: `mfg\MFGUnlocker.dll` and `darner.exe`.
 
 #### Can It Skip the Start Screen Button?
 
-**Yes, on Windows.** Turn on **Game > Starting the Game > Skip Start Screen Button**. It presses the button once the game is the
+**Yes.** Turn on **Game > Starting the Game > Skip Start Screen Button**. It presses the button once the game is the
 window in front.

@@ -23,11 +23,10 @@ const keys = (p) => p[2].flatMap((g) => g[1]);
 function take(s) {
   info = s;
   // (Only where the file for it is there.)
-  for (const [there, k] of [[s.mfg, '@mfg_unlocker'], [s.keyboard, '@keyboard'], [s.keyboard, '@skip_start'], [s.keyboard, '@mods']]) if (!there && CATALOG[k]) {
+  for (const [there, k] of [[s.mfg, '@mfg_unlocker']]) if (!there && CATALOG[k]) {
     delete CATALOG[k];
     for (const [, , gs] of PAGES) { for (const g of gs) g[1] = g[1].filter((x) => x !== k); gs.splice(0, Infinity, ...gs.filter((g) => g[1].length)); }
   }
-  tabs[TABS.findIndex((t) => t[0] === 'mods')].hidden = !s.keyboard;
   // (The screens there are now. Two of the same name are numbered; one that was picked and is gone is still shown.)
   const named = (s.screens || []).map((x) => `${x.name} (${x.width} × ${x.height})`), picked = s.own.filter((o) => !o[0] && o[1] === 'screen').at(-1)?.[2];
   CATALOG['@screen'].o = [['main', 'Main Display'], ...(s.screens || []).map((x, i) => [x.id, named.filter((n) => n === named[i]).length > 1 ? `${i + 1}: ${named[i]}` : named[i]])];
@@ -285,7 +284,7 @@ const MODS = {
   Kerosene: { menyoo: false, key: 'F7', text: 'A menu for story mode: vehicles, weapons, teleport, weather, outfits and more. Free, by ACDevkit.', pad: 'RB and D-Pad Left',
     ask: 'While you play, Kerosene asks GitHub and its own website for updates and a list of known bad files. You can turn that off in its menu, in Settings, Advanced.' },
   Menyoo: { menyoo: true, key: 'F12', text: 'Online co-op: each player needs their own PC and game. Free, by joeplenty.', pad: 'RB and D-Pad Down',
-    ask: 'It only works while Kerosene is installed and Load Mods is on.\n\nWhen you open its Online page, Windows asks whether CNF may use your network. Playing together needs that. Sessions with a code go through servers that are run for Menyoo, not by this launcher.' },
+    ask: 'It only works while Kerosene is installed and Load Mods is on.\n\nOn Windows, you are asked whether CNF may use your network when you open its Online page. Playing together needs that. Sessions with a code go through servers that are run for Menyoo, not by this launcher.' },
 };
 async function modInstall(name) {
   const m = MODS[name], first = !(m.menyoo ? mods.menyoo : mods).installed;
@@ -348,7 +347,7 @@ async function restore(c, mine) {
 
 async function prepare() {
   if (info.problem) return toast(info.problem);
-  if (!(await ask(`Build the shaders now?\n\nThe game opens. ${info.keyboard ? '' : 'Press the button on its start screen, then wait. '}When the shaders are ready, it closes by itself.\n\nThe first time can take 10 minutes or more. Later it is quick.`))) return;
+  if (!(await ask(`Build the shaders now?\n\nThe game opens. When the shaders are ready, it closes by itself.\n\nThe first time can take 10 minutes or more. Later it is quick.`))) return;
   await writing;
   const trouble = await call('shaders_prepare'); if (trouble) toast(trouble);
   info.running = true; info.last = null; draw();
@@ -466,7 +465,7 @@ function go(id) {
   page = id; told = null;
   $('search').value = ''; $('only').checked = false;
   draw(way);
-  if (id === 'controls' && info.keyboard) keysRead();
+  if (id === 'controls') keysRead();
   if (id === 'mods') modsRead().catch(toast);
   if (id === 'game') call('sizes').then((s) => { sizes = s; if (page === 'game') draw(); });
 }
@@ -648,6 +647,6 @@ addEventListener('resize', () => {
 T.event.listen('game', () => reload());
 T.event.listen('note', (e) => { word = e.payload; if (info.running) draw(); });
 // The game's own menu may have changed the file meanwhile. An open list or a slider in use is not drawn over.
-addEventListener('focus', () => writing.then(() => { if (!document.activeElement?.matches('select, input[type=range]')) { reload(); if (page === 'controls' && info.keyboard) keysRead(); if (page === 'mods' && !busy) modsRead().catch(toast); } }));
+addEventListener('focus', () => writing.then(() => { if (!document.activeElement?.matches('select, input[type=range]')) { reload(); if (page === 'controls') keysRead(); if (page === 'mods' && !busy) modsRead().catch(toast); } }));
 setInterval(async () => { const r = await call('running').catch(() => info.running); if (r !== info.running) reload(); }, 3000);
 reload().then(() => { if (get('@check_updates') === 'on') look().catch(() => {}); });

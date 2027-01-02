@@ -1,6 +1,6 @@
 //! Keyboard and Mouse: TrueKeys, in an add-on that the launcher carries in itself (its source is in keyboard/). cnf loads it in the
-//! place of XINPUT1_4.dll, the library it reads controllers with; the add-on passes controllers on to Windows' own. Windows only.
-use crate::keys;
+//! place of XINPUT1_4.dll, the library it reads controllers with; the add-on passes controllers on to Windows' own, or Wine's.
+use crate::{keys, os};
 use std::path::{Path, PathBuf};
 
 const ADDON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/keyboard.dll"));
@@ -8,43 +8,54 @@ const ADDON: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/keyboard.dll"));
 const MARK: &[u8] = b"cnf-launcher keyboard add-on";
 /// What the add-on says, in logs\.
 const SAID: &str = "launcher-keyboard.txt";
+/// As cnf asks for it.
+const NAME: &str = "XINPUT1_4.dll";
+
+/// The files cnf would take for that library. (On Linux there can be more than one, as names there differ by their capitals too, which
+/// Wine doesn't mind.)
+fn beside(root: &Path) -> Vec<PathBuf> {
+    let all = std::fs::read_dir(root.join("bin")).into_iter().flatten().flatten();
+    all.filter(|e| e.file_name().eq_ignore_ascii_case(NAME)).map(|e| e.path()).collect()
+}
 
 /// ViceHook's own loader, which Kerosene's installer puts where the add-on goes, is moved aside: the add-on loads mods too. Whether it
 /// was there.
 pub fn take_over(root: &Path) -> Result<bool, String> {
-    let at = root.join("bin").join("XINPUT1_4.dll");
     let its: Vec<u8> = "ViceHookLoader.log".encode_utf16().flat_map(u16::to_le_bytes).collect();
-    if !std::fs::read(&at).is_ok_and(|b| b.windows(its.len()).any(|w| w == its)) {
-        return Ok(false);
+    let mut any = false;
+    for at in beside(root) {
+        if !std::fs::read(&at).is_ok_and(|b| b.windows(its.len()).any(|w| w == its)) {
+            continue;
+        }
+        let aside = at.with_extension("dll.vicehook");
+        let _ = std::fs::remove_file(&aside);
+        crate::ini::rename(&at, &aside).map_err(|e| format!("Mods: {}: {e}", at.display()))?;
+        any = true;
     }
-    let aside = at.with_extension("dll.vicehook");
-    let _ = std::fs::remove_file(&aside);
-    crate::ini::rename(&at, &aside).map_err(|e| format!("Mods: {}: {e}", at.display()))?;
-    Ok(true)
+    Ok(any)
 }
 
 /// Puts the add-on beside cnf.exe, or takes it away. Another program's file of that name is left alone. What cnf is then given in its
 /// environment for Keyboard and Mouse: the folder with the keys.
 pub fn place(root: &Path, logs: &Path, wanted: bool, keyboard: bool) -> Result<Option<PathBuf>, String> {
-    let at = root.join("bin").join("XINPUT1_4.dll");
-    let there = match std::fs::read(&at) {
-        Ok(b) => Some(b),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => return Err(format!("{}: {e}", at.display())),
-    };
-    let ours = there.as_ref().is_some_and(|b| b.windows(MARK.len()).any(|w| w == MARK));
+    let at = root.join("bin").join(NAME);
     let _ = std::fs::remove_file(logs.join(SAID));
+    let _ = std::fs::remove_file(logs.join(os::CLOSE));
     let failed = |e: std::io::Error| format!("Keyboard and Mouse: {}: {e}", at.display());
-    if !wanted {
-        if ours {
-            std::fs::remove_file(&at).map_err(failed)?;
+    for file in beside(root) {
+        let there = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let ours = there.windows(MARK.len()).any(|w| w == MARK);
+        if !ours && wanted {
+            return Err(format!("{} is another program's. Move it away, or turn off Keyboard and Mouse, Skip Start Screen Button and Load Mods.", file.display()));
         }
+        if ours && !(wanted && file == at && there == ADDON) {
+            std::fs::remove_file(&file).map_err(failed)?;
+        }
+    }
+    if !wanted {
         return Ok(None);
     }
-    if there.is_some() && !ours {
-        return Err(format!("{} is another program's. Move it away, or turn off Keyboard and Mouse, Skip Start Screen Button and Load Mods.", at.display()));
-    }
-    if there.as_deref() != Some(ADDON) {
+    if !at.exists() {
         // (Through a second file: half of one would not be known as the launcher's own.)
         let part = at.with_extension("dll.launcher-part");
         std::fs::write(&part, ADDON).and_then(|_| crate::ini::rename(&part, &at)).inspect_err(|_| drop(std::fs::remove_file(&part))).map_err(failed)?;
@@ -105,6 +116,12 @@ mod tests {
         assert!(!take_over(&t).unwrap() && at.exists());
         std::fs::write(&at, "xViceHookLoader.log".encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>()).unwrap();
         assert!(take_over(&t).unwrap() && !at.exists() && !take_over(&t).unwrap());
+        // So is the one Kerosene's installer for Linux writes in small letters; and another program's of that name is not overlooked.
+        let small = t.join("bin/xinput1_4.dll");
+        std::fs::write(&small, "xViceHookLoader.log".encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>()).unwrap();
+        assert!(take_over(&t).unwrap() && !small.exists());
+        std::fs::write(&small, "other").unwrap();
+        assert!(place(&t, &logs, true, false).is_err());
         std::fs::remove_dir_all(&t).unwrap();
     }
 

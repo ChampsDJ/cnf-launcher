@@ -26,7 +26,7 @@ fn memory(make: bool) -> bool {
 
 fn main() {
     let mut seen = vec![format!("args={}", env::args().skip(1).collect::<Vec<_>>().join("|"))];
-    for k in ["CNF_LOG_DIR", "TEMP", "CNF_PIPELINE_WAIT_MS", "CNF_LOCAL_BUDGET_MIB", "CNF_NO_FRAME_GENERATION", "CNF_STREAMLINE_LOG", "CNF_LAUNCHER_KEYBOARD", "CNF_LAUNCHER_START", "CNF_LAUNCHER_MODS"] {
+    for k in ["CNF_LOG_DIR", "TEMP", "CNF_PIPELINE_WAIT_MS", "CNF_LOCAL_BUDGET_MIB", "CNF_NO_FRAME_GENERATION", "CNF_STREAMLINE_LOG", "CNF_LAUNCHER_KEYBOARD", "CNF_LAUNCHER_START", "CNF_LAUNCHER_MODS", "WINEDLLOVERRIDES"] {
         seen.push(format!("{k}={}", env::var(k).unwrap_or_default()));
     }
     fs::write(Path::new(&env::var("CNF_LOG_DIR").unwrap()).join("cnf-x.log"), "x").unwrap();
@@ -63,6 +63,24 @@ fn main() {
             sleep(Duration::from_millis(900));
         }
         std::process::exit(0);
+    }
+    // (Another: ask for controllers as cnf does, for as long as the add-on waits for a game.)
+    #[cfg(windows)]
+    if Path::new("xinput.txt").exists() {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn LoadLibraryA(name: *const u8) -> usize;
+            fn GetProcAddress(library: usize, name: *const u8) -> usize;
+        }
+        let mut answer = u32::MAX;
+        unsafe {
+            let ask = GetProcAddress(LoadLibraryA(b"XINPUT1_4.dll\0".as_ptr()), b"XInputGetState\0".as_ptr());
+            for _ in 0..if ask == 0 { 0 } else { 40 } {
+                answer = std::mem::transmute::<usize, extern "system" fn(u32, *mut [u8; 16]) -> u32>(ask)(0, &mut [0; 16]);
+                sleep(Duration::from_millis(100));
+            }
+        }
+        fs::write("xinput.txt", format!("answer={answer}")).unwrap();
     }
     sleep(Duration::from_secs(8));
     let now = there.then(|| unsafe { (std::ptr::read_volatile((LIBRARY + 0x4504) as *const u8), std::ptr::read_volatile((LIBRARY + 0x2b600) as *const u8)) });

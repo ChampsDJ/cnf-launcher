@@ -47,7 +47,7 @@ The Linux launcher comes in the same release as the Windows one. GitHub tests it
    `proton.sh`.
 3. Run `./cnf-launcher` from that folder. Pick the game if it asks, then press **Play**.
 
-Keyboard and Mouse, Mods and Skip Start Screen Button are only on Windows for now.
+While the game runs, the launcher keeps your PC from going to sleep.
 
 The first Play downloads Proton, about 600 MB, with CNF's own `proton.sh`. The launcher shows how far it is.
 

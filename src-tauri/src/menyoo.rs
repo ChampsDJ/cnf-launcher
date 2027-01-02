@@ -1,5 +1,5 @@
 //! Menyoo DX12's co-op for two or more PCs, as mods\Menyoo.asi. It needs Kerosene, whose ViceHook loads it, so it can only be put in and
-//! turned on next to that. The launcher downloads it from its releases on GitHub. Its settings are in mods\menyooStuff. Windows only.
+//! turned on next to that. The launcher downloads it from its releases on GitHub. Its settings are in mods\menyooStuff.
 use crate::mods::{Ready, folder, newest_of, put_together, with_kerosene};
 use crate::{ini, os};
 use serde_json::{Value, json};
@@ -44,8 +44,7 @@ pub fn fetch(root: &Path) -> Result<Ready, String> {
     let r = newest()?;
     put_together(root, &r, |zip, part| {
         let top = top(&r.version);
-        let out = os::tool("tar").arg("-xf").arg(zip).arg("-C").arg(part).args(["--strip-components", "1", &format!("{top}/bins/online/dxgi.dll"), &format!("{top}/LICENSE")]).output();
-        Ok(out.map_err(|e| format!("tar: {e}"))?.status.success() && part.join("bins/online/dxgi.dll").is_file() && part.join("LICENSE").is_file())
+        Ok(os::unzip(zip, part, &[&format!("{top}/bins/online/dxgi.dll"), &format!("{top}/LICENSE")], 1)? && part.join("bins/online/dxgi.dll").is_file() && part.join("LICENSE").is_file())
     })
 }
 

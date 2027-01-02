@@ -19,7 +19,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-dev
+      # (mingw-w64: the add-on runs inside CNF, so it is a Windows library here too.)
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-dev mingw-w64
+          rustup target add x86_64-pc-windows-gnu
       - run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml
       - run: tar -czf cnf-launcher-linux-x64.tar.gz -C src-tauri/target/release cnf-launcher
       - uses: actions/upload-artifact@v7

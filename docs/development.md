@@ -10,8 +10,9 @@ It uses [Tauri 2](https://tauri.app) (Rust) with plain HTML, CSS and JavaScript.
 ## Building It
 
 - **Windows:** install [Rust](https://rustup.rs) and run `build.cmd`. It puts `cnf-launcher.exe` in this folder.
-- **Linux:** install Rust and the WebKitGTK 4.1 development files (`libwebkit2gtk-4.1-dev` on Ubuntu), then run
-  `cargo build --release --locked --manifest-path src-tauri/Cargo.toml`.
+- **Linux:** install Rust, the WebKitGTK 4.1 development files (`libwebkit2gtk-4.1-dev` on Ubuntu) and mingw-w64 (`mingw-w64`), then run
+  `rustup target add x86_64-pc-windows-gnu` and `cargo build --release --locked --manifest-path src-tauri/Cargo.toml`. The add-on runs
+  inside CNF, which is a Windows program, so it's a Windows library on Linux too.
 
 Copy the launcher into your CNF folder to use it.
 
@@ -64,7 +65,7 @@ Test the window, on a screen that isn't shown:
 xvfb-run -a -s '-screen 0 3600x1600x24' bash -c 'openbox & sleep 1; dbus-run-session node tests/run.mjs src-tauri/target/release/cnf-launcher'
 ```
 
-The same with the real GE-Proton, which is downloaded each time (about 600 MB):
+The same with the real GE-Proton, which is downloaded each time (about 600 MB). It also checks that Wine takes the add-on:
 
 ```bash
 rustc tests/stand-in.rs --target x86_64-pc-windows-gnu -o /tmp/stand-in.exe
@@ -76,7 +77,7 @@ A tag such as `v1.1` makes one release for both, only if every test passes on bo
 name. The tag must match the version in `Cargo.toml` and the **New in** heading in `docs/release-notes.md`.
 
 Two things aren't covered there, because they need files that can't be shared: running the real game, and Skip Intro Video on the game's own
-video library. Keyboard and Mouse, Mods and Screen are tried by hand in the real game on Windows.
+video library. Keyboard and Mouse, Mods and Screen are tried by hand in the real game.
 
 ## What's Where
 

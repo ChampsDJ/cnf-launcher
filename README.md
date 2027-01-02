@@ -34,10 +34,8 @@ CNF (`cnf.exe`) isn't included here or in any release. Get the official build fr
 
 - **Settings:** 126 of CNF's settings in tabs, with search, undo and reset.
 - **Keyboard and Mouse:** play without a controller, rebind any key with a click, and switch to a controller whenever you like.
-  Windows only.
-- **Mods:** install, update or remove Kerosene with one click, and turn other `.asi` mods on or off. Windows only.
+- **Mods:** install, update or remove Kerosene with one click, and turn other `.asi` mods on or off.
 - **Multiplayer:** install Menyoo, which needs Kerosene, and [play together](docs/mods.md#multiplayer), each on your own PC.
-  Windows only.
 - **Console Presets:** Series S, Series X and PS5 Pro.
 - **Players:** everyone has their own saves and settings on the same PC.
 - **Saves:** back them up with one click.
@@ -45,7 +43,7 @@ CNF (`cnf.exe`) isn't included here or in any release. Get the official build fr
   caches stay next to it instead of in AppData.
 - **Pick Your Screen:** choose which monitor the game opens on.
 - **Shaders:** build them before you play, or clear them if graphics look wrong.
-- **Skip the Intro and Start Screen:** straight into the game. Skipping the start screen is Windows only.
+- **Skip the Intro and Start Screen:** straight into the game.
 - **Updates:** an Update button shows up when there's a new launcher. Nothing installs without a click.
 - **Themes:** Day, Night and New Year's.
 - **Light on Your PC:** all animation stops while the game runs.
@@ -83,4 +81,4 @@ developer, or by the game's developer or publisher. All trademarks belong to the
   launcher downloads it from its own releases.
 
 The launcher's code is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE). TrueKeys is under version 3 only, so the
-Windows launcher, which has it inside, is under version 3 as a whole.
+launcher, which has it inside, is under version 3 as a whole.

@@ -11,15 +11,18 @@
 - **Play Time** for each player on the **Game** tab
 - **Photos** opens the photos you saved on the phone in the game
 
-**New on Windows**
-
 - **Menyoo:** online co-op from the **Mods** tab. It needs Kerosene, and **F12** opens its menu
+
+**New on Linux**
+
+- **Keyboard and Mouse, Mods** and **Skip Start Screen Button,** as on Windows
+- **Prepare Shaders** presses the start button and closes the game by itself
 
 **Fixed**
 
+- On Linux, the PC no longer goes to sleep while you play with a controller
 - **Reset All Keys** twice in a row no longer loses the copy of your own keys
 - An option that is in `launcher.ini` twice can be turned off again
-- On Linux, the arrow keys no longer lead to an empty tab
 
 ## 1.1 (January 1, 2027)
 

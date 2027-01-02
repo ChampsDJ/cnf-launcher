@@ -78,8 +78,31 @@ pub fn until_it_starts(_: &mut Child, _: &Path, _: impl Fn(&str)) -> Option<Stri
 
 pub fn tidy() {}
 
+/// (Only Linux asks cnf to close by a file.)
+pub const CLOSE: &str = "launcher-close.txt";
+
+/// A path as cnf understands it.
+pub fn for_cnf(path: &Path) -> std::ffi::OsString {
+    path.into()
+}
+
+/// (Windows takes the library beside cnf.exe by itself.)
+pub fn take_addon(_: &mut Command) {}
+
+/// (Windows sees to that itself.)
+pub fn stay_awake(_: &Child) -> Awake {
+    Awake
+}
+pub struct Awake;
+
+/// Unpacks these files and folders of a zip, without the first `less` parts of their names. False: that didn't work.
+pub fn unzip(zip: &Path, to: &Path, what: &[&str], less: u32) -> Result<bool, String> {
+    let out = tool("tar").arg("-xf").arg(zip).arg("-C").arg(to).arg("--strip-components").arg(less.to_string()).args(what).output().map_err(|e| format!("tar: {e}"))?;
+    Ok(out.status.success())
+}
+
 /// Asks cnf to close, as its window's X does. False: there is no window to ask.
-pub fn close(child: &Child) -> bool {
+pub fn close(child: &Child, _: &Path) -> bool {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE};
     use windows::core::BOOL;

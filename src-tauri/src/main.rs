@@ -4,12 +4,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ini;
-#[cfg(windows)]
 mod keyboard;
 mod keys;
-#[cfg(windows)]
 mod menyoo;
-#[cfg(windows)]
 mod mods;
 mod os;
 mod players;
@@ -91,7 +88,7 @@ fn state() -> Result<Value, String> {
     let settings = ini::parse(&ini::read(&settings_ini())?);
     let own = ini::parse(&ini::read(&launcher_ini())?);
     Ok(json!({
-        "settings": settings, "own": own, "game": game(), "problem": game_problem(), "running": running, "players": players, "trouble": trouble, "played": playtime::read(root()).unwrap_or_default(), "root": root(), "mfg": cfg!(windows) && mfg_file().is_file(), "keyboard": cfg!(windows), "screens": screens::list(),
+        "settings": settings, "own": own, "game": game(), "problem": game_problem(), "running": running, "players": players, "trouble": trouble, "played": playtime::read(root()).unwrap_or_default(), "root": root(), "mfg": cfg!(windows) && mfg_file().is_file(), "screens": screens::list(),
         "last": *LAST.lock().unwrap_or_else(|e| e.into_inner()), "stutter": cfg!(windows) && darner().is_file(), "version": env!("CARGO_PKG_VERSION"),
     }))
 }
@@ -268,7 +265,6 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String>
     let mut cmd = os::cnf(root(), &game, &logs())?;
     let mut own = ini::parse(&ini::read(&launcher_ini())?);
     // Mods that were put in without the launcher are its own from now on, unless they were turned off here.
-    #[cfg(windows)]
     if keyboard::take_over(root())? && !own.iter().any(|(_, key, _)| key == "mods") {
         set_values(vec![Change { section: "@".into(), key: "mods".into(), value: "on".into() }])?;
         own.push((String::new(), "mods".into(), "on".into()));
@@ -283,25 +279,22 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String>
     }
     #[cfg(windows)]
     place_mod(&mfg_file(), &root().join("bin").join("winmm.dll"), on("mfg_unlocker"))?;
-    #[cfg(windows)]
     let (keys, on_start) = (on("keyboard"), on("skip_start"));
-    #[cfg(windows)]
     let press = if prepare { "always" } else if on_start { "1" } else { "0" };
-    #[cfg(windows)]
     cmd.env("CNF_LAUNCHER_START", press);
-    #[cfg(windows)]
     let mods_on = on("mods");
-    #[cfg(windows)]
     let mods = mods_on && !prepare && mods::there(root());
-    #[cfg(windows)]
     if mods {
-        cmd.env("CNF_LAUNCHER_MODS", mods::folder(root()));
+        cmd.env("CNF_LAUNCHER_MODS", os::for_cnf(&mods::folder(root())));
     } else {
         cmd.env_remove("CNF_LAUNCHER_MODS");
     }
-    #[cfg(windows)]
-    match keyboard::place(root(), &logs(), keys || press != "0" || mods, keys)? {
-        Some(folder) => cmd.env("CNF_LAUNCHER_KEYBOARD", folder),
+    let addon = keys || press != "0" || mods;
+    if addon {
+        os::take_addon(&mut cmd);
+    }
+    match keyboard::place(root(), &logs(), addon, keys)? {
+        Some(folder) => cmd.env("CNF_LAUNCHER_KEYBOARD", os::for_cnf(&folder)),
         None => cmd.env_remove("CNF_LAUNCHER_KEYBOARD"),
     };
     let screen = own.iter().rev().find(|(section, key, _)| section.is_empty() && key == "screen").map(|(_, _, v)| v.clone());
@@ -314,6 +307,7 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String>
         was.iter().for_each(|w| screens::back(w));
         format!("cnf.exe could not be started: {e}")
     })?;
+    let awake = os::stay_awake(&child);
     let (process, ended) = (os::finder(&child), Arc::new(AtomicBool::new(false)));
     // (The handle stays good: `child` is let go only after the intro's thread has ended.)
     let intro = on("skip_intro").then(|| {
@@ -354,7 +348,7 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String>
             let done = shaders::follow(&logs(), since, os::cnf_runs, |text| {
                 let _ = app.emit("note", text);
             });
-            if done && !os::close(&child) {
+            if done && !os::close(&child, &logs()) {
                 let _ = app.emit("note", "The shaders are ready. Close the game, or keep playing.");
             }
             done
@@ -383,18 +377,15 @@ fn start(app: tauri::AppHandle, prepare: bool) -> Result<Option<String>, String>
         if let Some(s) = session {
             let _ = s.so_far(long);
         }
+        drop(awake);
         os::tidy();
         #[cfg(target_os = "linux")]
         was.iter().for_each(|w| screens::back(w));
-        #[cfg(windows)]
         let off = keyboard::trouble(&logs(), keys, mods);
-        #[cfg(windows)]
         if !keys && !on_start && !mods_on {
             // (It was there for Prepare Shaders alone.)
             let _ = keyboard::place(root(), &logs(), false, false);
         }
-        #[cfg(not(windows))]
-        let off: Option<String> = None;
         let text = match (never, code) {
             (Some(why), _) => why,
             (_, Some(0)) if built == Some(true) => "The shaders are ready.".to_owned(),
@@ -494,11 +485,8 @@ fn open(what: String) -> Result<(), String> {
             }
             p
         }
-        #[cfg(windows)]
         "kerosene" => return os::show(mods::PAGE),
-        #[cfg(windows)]
         "menyoo" => return os::show(menyoo::PAGE),
-        #[cfg(windows)]
         "mods" => {
             let p = mods::folder(root());
             std::fs::create_dir_all(&p).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -542,30 +530,25 @@ fn backup_restore(name: String, automatic: bool) -> Result<(), String> {
 }
 
 /// Kerosene, Menyoo and the other mods, and the version that GitHub has (`newest`).
-#[cfg(windows)]
 #[tauri::command(async)]
 fn mods_read() -> Value {
     mods::state(root())
 }
 
-#[cfg(windows)]
 #[tauri::command(async)]
 fn mods_newest(menyoo: bool) -> Result<String, String> {
     if menyoo { menyoo::newest() } else { mods::newest() }.map(|r| r.version)
 }
 
 /// One download of a mod at a time, as they share a folder.
-#[cfg(windows)]
 static MODDING: Mutex<()> = Mutex::new(());
 
-#[cfg(windows)]
 fn mods_rest() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     let start = STARTING.lock().unwrap_or_else(|e| e.into_inner());
     if os::cnf_runs() { Err("Close the game first, then change its mods.".into()) } else { Ok(start) }
 }
 
 /// Installs the newest Kerosene or Menyoo, or puts it in the place of an older one, after a copy of the saves.
-#[cfg(windows)]
 #[tauri::command(async)]
 fn mods_install(menyoo: bool) -> Result<(), String> {
     let _one = MODDING.lock().unwrap_or_else(|e| e.into_inner());
@@ -578,14 +561,12 @@ fn mods_install(menyoo: bool) -> Result<(), String> {
     if menyoo { menyoo::install(root(), &new) } else { mods::install(root(), &new) }
 }
 
-#[cfg(windows)]
 #[tauri::command(async)]
 fn mods_remove(menyoo: bool) -> Result<(), String> {
     let _start = mods_rest()?;
     if menyoo { menyoo::remove(root()) } else { mods::remove(root()) }
 }
 
-#[cfg(windows)]
 #[tauri::command(async)]
 fn mods_switch(name: String, on: bool) -> Result<(), String> {
     let _start = mods_rest()?;
@@ -668,7 +649,6 @@ fn main() {
             w.show()?;
             os::listen(app.handle());
             std::thread::spawn(|| {
-                #[cfg(windows)]
                 {
                     let _one = MODDING.lock().unwrap_or_else(|e| e.into_inner());
                     let _ = std::fs::remove_dir_all(mods::download_folder(root()));
@@ -677,7 +657,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, shaders_prepare, shaders_clear, keys_read, keys_set, keys_mouse, keys_reset, open, backup_saves, backups, backup_restore, fix_stutter, update_find, update_install, release_notes, #[cfg(windows)] mods_read, #[cfg(windows)] mods_newest, #[cfg(windows)] mods_install, #[cfg(windows)] mods_remove, #[cfg(windows)] mods_switch])
+        .invoke_handler(tauri::generate_handler![state, running, player_choose, player_add, player_rename, set_values, sizes, pick_game, play, shaders_prepare, shaders_clear, keys_read, keys_set, keys_mouse, keys_reset, open, backup_saves, backups, backup_restore, fix_stutter, update_find, update_install, release_notes, mods_read, mods_newest, mods_install, mods_remove, mods_switch])
         .run(tauri::generate_context!())
         .expect("the launcher could not start");
 }

@@ -3135,7 +3135,7 @@ const CATALOG = {
     "On"
    ]
   ],
-  "desc": "The launcher presses the button on the game's start screen for you, so the game loads by itself. Without Keyboard and Mouse it needs a controller that Windows knows as XInput, as most are.",
+  "desc": "The launcher presses the button on the game's start screen for you, so the game loads by itself. Without Keyboard and Mouse it needs a controller. On Windows, that has to be one that Windows knows as XInput, as most are.",
   "s": "@",
   "t": "toggle"
  },

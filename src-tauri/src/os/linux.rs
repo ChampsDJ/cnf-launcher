@@ -1,5 +1,7 @@
 //! Linux: cnf runs under GE-Proton, which cnf's own proton.sh fetches and starts. Its folder is in the Wine prefix proton.sh uses.
 use crate::skip::Memory;
+use gtk::gio;
+use gtk::glib::variant::ToVariant;
 use std::cell::Cell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
@@ -91,6 +93,65 @@ pub fn make_link(link: &Path, target: &Path) {
     let _ = std::os::unix::fs::symlink(target, link);
 }
 
+/// A path as cnf understands it: Wine has all of Linux as its drive Z.
+pub fn for_cnf(path: &Path) -> std::ffi::OsString {
+    format!("Z:{}", path.to_string_lossy().replace('/', "\\")).into()
+}
+
+/// Wine takes its own library before the add-on beside cnf.exe, unless it is told. What the player tells it of other libraries stays.
+pub fn take_addon(cmd: &mut Command) {
+    let theirs = std::env::var("WINEDLLOVERRIDES").map(|o| o + ";").unwrap_or_default();
+    cmd.env("WINEDLLOVERRIDES", theirs + "xinput1_4=n,b");
+}
+
+/// Unpacks these files and folders of a zip, without the first `less` parts of their names. False: that didn't work. (Linux' own tar
+/// can't read a zip. Python can, and Proton needs that anyway.)
+pub fn unzip(zip: &Path, to: &Path, what: &[&str], less: u32) -> Result<bool, String> {
+    const HOW: &str = "
+import sys, zipfile
+z, to, less, what = zipfile.ZipFile(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4:]
+for i in z.infolist():
+    if not i.is_dir() and any(i.filename == w or i.filename.startswith(w + '/') for w in what):
+        i.filename = '/'.join(i.filename.split('/')[less:])
+        z.extract(i, to)
+";
+    let out = tool("python3").args(["-I", "-c", HOW]).arg(zip).arg(to).arg(less.to_string()).args(what).output().map_err(|e| format!("python3: {e}"))?;
+    Ok(out.status.success())
+}
+
+const SAVER: (&str, &str, &str) = ("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver");
+
+/// The screen stays on and the system awake until this is dropped.
+pub struct Awake(Option<(gio::DBusConnection, u32)>);
+
+/// A controller doesn't count as somebody being there, so the system would go to sleep during the game. Two are asked: the desktop, for
+/// as long as the launcher is open, and systemd, which goes on with the game if the launcher is closed. Where one of them isn't there,
+/// the other does.
+pub fn stay_awake(child: &Child) -> Awake {
+    const WHO: &str = "CNF Launcher";
+    const WHY: &str = "The game is running";
+    let mut c = Command::new("systemd-inhibit");
+    c.args(["--what=idle", "--mode=block"]).arg(format!("--who={WHO}")).arg(format!("--why={WHY}"));
+    c.args(["tail", "-f", "/dev/null"]).arg(format!("--pid={}", child.id()));
+    if let Ok(mut c) = c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn() {
+        std::thread::spawn(move || c.wait());
+    }
+    let ask = || {
+        let bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok()?;
+        let said = bus.call_sync(Some(SAVER.0), SAVER.1, SAVER.2, "Inhibit", Some(&(WHO, WHY).to_variant()), None, gio::DBusCallFlags::NONE, 3000, gio::Cancellable::NONE).ok()?;
+        Some((bus, said.get::<(u32,)>()?.0))
+    };
+    Awake(ask())
+}
+
+impl Drop for Awake {
+    fn drop(&mut self) {
+        if let Some((bus, cookie)) = self.0.take() {
+            let _ = bus.call_sync(Some(SAVER.0), SAVER.1, SAVER.2, "UnInhibit", Some(&(cookie,).to_variant()), None, gio::DBusCallFlags::NONE, 3000, gio::Cancellable::NONE);
+        }
+    }
+}
+
 /// What proton.sh and cnf say goes into a file, so that the game goes on if the launcher is closed.
 pub fn cnf(root: &Path, game: &Path, logs: &Path) -> Result<Command, String> {
     let script = root.join("proton.sh");
@@ -101,7 +162,7 @@ pub fn cnf(root: &Path, game: &Path, logs: &Path) -> Result<Command, String> {
     let file = std::fs::File::create(&said).map_err(|e| format!("{}: {e}", said.display()))?;
     let too = file.try_clone().map_err(|e| e.to_string())?;
     let mut c = Command::new("bash");
-    c.arg(script).arg("cnf.exe").arg(format!("Z:{}", game.to_string_lossy().replace('/', "\\")));
+    c.arg(script).arg("cnf.exe").arg(for_cnf(game));
     c.current_dir(root).stdin(Stdio::null()).stdout(file).stderr(too).process_group(0).env_remove("WEBKIT_DISABLE_DMABUF_RENDERER");
     Ok(c)
 }
@@ -151,8 +212,22 @@ pub fn tidy() {
     }
 }
 
-/// (Here the player closes cnf: its window is Wine's.)
-pub fn close(_: &Child) -> bool {
+/// In logs/. The add-on in cnf takes it away and closes cnf's window.
+pub const CLOSE: &str = "launcher-close.txt";
+
+/// Asks cnf to close, as its window's X does. False: nobody took the message.
+pub fn close(_: &Child, logs: &Path) -> bool {
+    let file = logs.join(CLOSE);
+    if std::fs::write(&file, "close").is_err() {
+        return false;
+    }
+    for _ in 0..50 {
+        std::thread::sleep(Duration::from_millis(100));
+        if !file.exists() {
+            return true;
+        }
+    }
+    let _ = std::fs::remove_file(&file);
     false
 }
 
@@ -304,6 +379,21 @@ mod tests {
         for line in ["nano cnf.exe", "grep cnf.exe proton.md", "/play/cnf-launcher"] {
             assert!(!is_cnf_or_its_start("x", &args(line)), "{line}");
         }
+    }
+
+    #[test]
+    fn a_path_is_cnf_s_and_a_zip_gives_only_the_folders_asked_for() {
+        assert_eq!(for_cnf(Path::new("/home/me/play")), r"Z:\home\me\play");
+        let t = std::env::temp_dir().join(format!("cnf-launcher-zip-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        let make = "import sys, zipfile\nz = zipfile.ZipFile(sys.argv[1], 'w')\nfor n in ['mods/a.txt', 'mods/b/c.txt', 'bin/x.dll', 'mods/../../out.txt']: z.writestr(n, 'x')\nz.close()";
+        assert!(Command::new("python3").args(["-I", "-c", make]).arg(t.join("a.zip")).status().unwrap().success());
+        assert!(unzip(&t.join("a.zip"), &t.join("to"), &["mods", "licenses"], 0).unwrap());
+        assert!(t.join("to/mods/a.txt").exists() && t.join("to/mods/b/c.txt").exists() && !t.join("to/bin").exists() && !t.join("out.txt").exists());
+        assert!(unzip(&t.join("a.zip"), &t.join("less"), &["mods/b/c.txt"], 1).unwrap() && t.join("less/b/c.txt").exists() && !t.join("less/a.txt").exists());
+        std::fs::write(t.join("a.zip"), "no zip").unwrap();
+        assert!(!unzip(&t.join("a.zip"), &t.join("to"), &["mods"], 0).unwrap());
+        std::fs::remove_dir_all(&t).unwrap();
     }
 
     #[test]

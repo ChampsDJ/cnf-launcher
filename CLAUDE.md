@@ -91,52 +91,65 @@ release must stay too, because Linux 1.0 and 1.0.1 only look for `linux-v` tags.
   there. Ask the owner where that folder and the game's files are.
 - Push finished work, as that is how it gets back to the Windows side. Pull before you start, on either side.
 
-**Check First: The Wrong Monitor**
+The owner wants three things, in this order:
 
-The owner saw the 1.0 launcher on the right monitor while the game opened on a smaller second one. 1.1 should fix it: `screens.rs` uses
-`xrandr` to make the picked screen the main one before the game starts (or the largest, if X has no main one), and puts it back
-afterwards. The cause was a guess, and this was only tested on GitHub's virtual screen. Check it on a real PC with two monitors, under
-both X11 and Wayland, before building on it.
+1. Keyboard and Mouse working on Linux
+2. The display changes tested on a real PC
+3. Mods working on Linux, Menyoo included
 
-**Then: Mods on Linux, Menyoo Included**
+Nothing has been built or tried for the first and the last yet.
 
-The owner has asked for this. It comes before Keyboard and Mouse, which uses the same add-on and can follow.
+**What's Known About the Add-On**
 
-Nothing has been built or tried for it yet. What's known:
+Keyboard and Mouse and Mods both need it, so the first one does most of the work for the other.
 
 - CNF is a Windows program here too, under the GE-Proton that CNF's own `proton.sh` downloads. The same add-on should be usable.
 - `build.rs` only builds the add-on on Windows. The Linux build needs the DLL from a cross-compile, or from the Windows job.
   `linux.yml` already cross-compiles the tests' stand-in with `mingw-w64` and the `x86_64-pc-windows-gnu` target.
-- `keyboard.rs` and `mods.rs`, and what uses them, are behind `#[cfg(windows)]` in `main.rs`. `keys.rs` already builds on Linux. The page hides them on Linux, and
-  `tests/run.mjs` checks that it does.
 - `proton.sh` passes the environment on. Folders given to the add-on must be Windows paths, such as `Z:\home\...`.
-- TrueKeys has some Wine support already (`crates/host/src/os.rs`).
+- Kerosene's own Linux installer (`release/install.sh` in its repo) supports CNF 2.0 under Proton. It puts a stand-in
+  `xinput1_4.dll` in `bin/`, as the add-on is, and says to set `WINEDLLOVERRIDES="xinput1_4=n,b"` if Kerosene doesn't start.
+- File names are case-sensitive. The add-on is `XINPUT1_4.dll` here and `xinput1_4.dll` in Kerosene's installer, so look for both.
 
-- Kerosene's own Linux installer (`release/install.sh` in its repo) supports CNF 2.0 under Proton. It puts a stand-in `xinput1_4.dll` in
-  `bin/`, as the launcher's add-on is, and says to set `WINEDLLOVERRIDES="xinput1_4=n,b"` if Kerosene doesn't start. So this way works for
-  others. Its `src/wine.cpp` lists what differs under Wine, such as menu keys that don't arrive under Gamescope.
-- ViceHook loads Menyoo from `mods/`, so Menyoo needs no override of its own. Its Linux notes say so, and that
-  `controller_support = false` in its settings helps if a controller causes trouble.
-- There is no Linux version of Kerosene or Menyoo, and none is needed: both are Windows files that run under Proton.
-
-A way to go about it:
+**1. Keyboard and Mouse**
 
 1. Copy a CNF folder that is only for tests, and back up the saves.
-2. Put Kerosene in by hand with its own installer. See that **F7** opens its menu in the game. That proves the way in.
-3. Get the add-on's DLL into the Linux build, and let `keyboard.rs` put it there with the override set. See "Mods: on" in
-   `logs/launcher-keyboard.txt`, and **F7** again.
-4. Let `mods.rs` and `menyoo.rs` build on Linux. They use `tar` for zip files, which GNU tar can't open: use `unzip` or a crate there. File names
-   are case-sensitive: the add-on is `XINPUT1_4.dll` here and `xinput1_4.dll` in Kerosene's installer, so look for both.
-5. Show the **Mods** tab on Linux, and change the tests and docs that say "Windows only".
-6. Install Menyoo, press **F12**, and host a session. Then try it with a second PC, which may run Windows.
+2. Get the add-on's DLL into the Linux build.
+3. Let `keyboard.rs` build on Linux and put the DLL in `bin/`, with the override set. It and its uses in `main.rs` are behind
+   `#[cfg(windows)]`. `keys.rs` already builds on Linux.
+4. Start the game. `logs/launcher-keyboard.txt` has to say "Keyboard and mouse: on".
+5. Show the option and the keys on the **Controls** tab. The page hides them on Linux, and `tests/run.mjs` checks that it does.
+6. Have the owner play with real keys: walking, aiming, driving, menus, a changed key, and a controller plugged in meanwhile.
 
 Questions to answer by testing:
 
 - With the override set, does the add-on still reach the system's library, and not itself?
-- Does the add-on's "game is in front" check work under Wine?
-- Later, for Keyboard and Mouse: do raw keyboard and mouse input and controller swapping work?
+- Do raw keyboard and mouse input, the "game is in front" check, and controller swapping work under Wine?
+- Does Skip Start Screen Button work too? It is in the same add-on.
 
-Build and test it locally first. Don't release it until the owner has tried it.
+TrueKeys has some Wine support already (`crates/host/src/os.rs`).
+
+**2. The Display Changes**
+
+The owner saw the 1.0 launcher on the right monitor while the game opened on a smaller second one. 1.1 should fix it: `screens.rs` uses
+`xrandr` to make the picked screen the main one before the game starts (or the largest, if X has no main one), and puts it back
+afterwards. The cause was a guess, and this was only tested on GitHub's virtual screen. Check it on a real PC with two monitors, under
+both X11 and Wayland.
+
+**3. Mods, Menyoo Included**
+
+- There is no Linux version of Kerosene or Menyoo, and none is needed: both are Windows files that run under Proton.
+- Kerosene's `src/wine.cpp` lists what differs under Wine, such as menu keys that don't arrive under Gamescope.
+- ViceHook loads Menyoo from `mods/`, so Menyoo needs no override of its own. Its Linux notes say so, and that
+  `controller_support = false` in its settings helps if a controller causes trouble.
+
+1. Let `mods.rs` and `menyoo.rs` build on Linux. They use `tar` for zip files, which GNU tar can't open: use `unzip` or a crate there.
+2. Show the **Mods** tab on Linux, and install Kerosene from it. Look for "Mods: on" in `logs/launcher-keyboard.txt`, and press **F7**.
+   If it doesn't load, try Kerosene's own installer in another copy to see what differs.
+3. Install Menyoo, press **F12**, and host a session. Then try it with a second PC, which may run Windows.
+4. Change the tests and docs that say "Windows only".
+
+Build and test it all locally first. Don't release it until the owner has tried it.
 
 ## Traps
 

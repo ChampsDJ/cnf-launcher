@@ -91,9 +91,9 @@ release must stay too, because Linux 1.0 and 1.0.1 only look for `linux-v` tags.
   there. Ask the owner where that folder and the game's files are.
 - Push finished work, as that is how it gets back to the Windows side. Pull before you start, on either side.
 
-The owner wants three things, in this order:
+The goal is the same settings on both systems. The owner wants this, in this order:
 
-1. Keyboard and Mouse working on Linux
+1. Keyboard and Mouse working on Linux, and Skip Start Screen Button with it
 2. The display changes tested on a real PC
 3. Mods working on Linux, Menyoo included
 
@@ -101,7 +101,7 @@ Nothing has been built or tried for the first and the last yet.
 
 **What's Known About the Add-On**
 
-Keyboard and Mouse and Mods both need it, so the first one does most of the work for the other.
+Keyboard and Mouse, Skip Start Screen Button and Mods all need it, so the first one does most of the work for the others.
 
 - CNF is a Windows program here too, under the GE-Proton that CNF's own `proton.sh` downloads. The same add-on should be usable.
 - `build.rs` only builds the add-on on Windows. The Linux build needs the DLL from a cross-compile, or from the Windows job.
@@ -111,7 +111,7 @@ Keyboard and Mouse and Mods both need it, so the first one does most of the work
   `xinput1_4.dll` in `bin/`, as the add-on is, and says to set `WINEDLLOVERRIDES="xinput1_4=n,b"` if Kerosene doesn't start.
 - File names are case-sensitive. The add-on is `XINPUT1_4.dll` here and `xinput1_4.dll` in Kerosene's installer, so look for both.
 
-**1. Keyboard and Mouse**
+**1. Keyboard and Mouse, and Skip Start Screen Button**
 
 1. Copy a CNF folder that is only for tests, and back up the saves.
 2. Get the add-on's DLL into the Linux build.
@@ -119,13 +119,15 @@ Keyboard and Mouse and Mods both need it, so the first one does most of the work
    `#[cfg(windows)]`. `keys.rs` already builds on Linux.
 4. Start the game. `logs/launcher-keyboard.txt` has to say "Keyboard and mouse: on".
 5. Show the option and the keys on the **Controls** tab. The page hides them on Linux, and `tests/run.mjs` checks that it does.
-6. Have the owner play with real keys: walking, aiming, driving, menus, a changed key, and a controller plugged in meanwhile.
+6. Show **Skip Start Screen Button** too, and see that the game gets past its start screen by itself: once with Keyboard and Mouse on, and
+   once with only a controller. `start.rs` presses the button through the add-on. With neither there is no controller to press it on.
+7. Let **Prepare Shaders** press it as well, as on Windows. On Linux the player still has to, and the page and the docs say so.
+8. Have the owner play with real keys: walking, aiming, driving, menus, a changed key, and a controller plugged in meanwhile.
 
 Questions to answer by testing:
 
 - With the override set, does the add-on still reach the system's library, and not itself?
 - Do raw keyboard and mouse input, the "game is in front" check, and controller swapping work under Wine?
-- Does Skip Start Screen Button work too? It is in the same add-on.
 
 TrueKeys has some Wine support already (`crates/host/src/os.rs`).
 
@@ -148,6 +150,10 @@ both X11 and Wayland.
    If it doesn't load, try Kerosene's own installer in another copy to see what differs.
 3. Install Menyoo, press **F12**, and host a session. Then try it with a second PC, which may run Windows.
 4. Change the tests and docs that say "Windows only".
+
+**What Stays Different**
+
+Fix Stutter and MFG Unlocker are for Windows' NVIDIA driver and DLLs. Ask the owner before spending time on them here.
 
 Build and test it all locally first. Don't release it until the owner has tried it.
 

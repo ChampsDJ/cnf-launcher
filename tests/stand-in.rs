@@ -46,6 +46,8 @@ fn main() {
     fs::write("seen.txt", seen.join("\n")).unwrap();
     // (A test's file: build shaders as cnf says it in its log, or only end well.)
     if let Ok(what) = fs::read_to_string("quick.txt") {
+        // (Later than the other log, also by a clock that is not exact.)
+        sleep(Duration::from_millis(50));
         let log = Path::new(&env::var("CNF_LOG_DIR").unwrap()).join("cnf-quick.log");
         let mut said = String::new();
         let lines = [

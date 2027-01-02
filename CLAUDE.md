@@ -73,6 +73,13 @@ release must stay too, because Linux 1.0 and 1.0.1 only look for `linux-v` tags.
 
 ## Next: Linux
 
+**Where to Work**
+
+- Work only in a clone on Linux's own disk. The Windows drive is read-only from Linux, so nothing there can be edited, built or saved.
+- To try a build, copy it into a CNF folder that is also on Linux's own disk. CNF and the launcher write their settings, saves and logs
+  there. Ask the owner where that folder and the game's files are.
+- Push finished work, as that is how it gets back to the Windows side. Pull before you start, on either side.
+
 **Check First: The Wrong Monitor**
 
 The owner saw the 1.0 launcher on the right monitor while the game opened on a smaller second one. 1.1 should fix it: `screens.rs` uses

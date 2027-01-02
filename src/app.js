@@ -369,6 +369,8 @@ function draw(way = 0) {
   const game = page === 'game' && !q && !only, keyed = page === 'controls' && !q && !only, modded = page === 'mods' && !q && !only, want = JSON.stringify([keyed ? bound : modded ? [mods, kerosene, busy] : game ? [info.game, info.root, info.stutter, info.players, sizes, newer] : 0, groups, !!q]);
   if (want !== there) {
     const top = list.scrollTop, held = list.contains(document.activeElement) ? document.activeElement.closest('.row')?.dataset.key : null, label = list.contains(document.activeElement) ? document.activeElement.ariaLabel?.split(':')[0] : null;
+    // (A key that waits for its new one goes on waiting if its list is only made anew.)
+    const still = keyed && hearing;
     there = want; hearing = null;
     // (A tab of several parts: a heading for each, and buttons that go there.)
     const parts = q || only ? [] : [...new Set(groups.map((g) => g[2]).filter(Boolean))], heads = parts.map((t) => aria(el('h2', { className: 'part', textContent: t }), { 'data-part': t }));
@@ -384,6 +386,8 @@ function draw(way = 0) {
     }
     if (parts.length > 1) out.unshift(aria(el('nav', { className: 'jump' }, ...parts.map((t, i) => el('button', { className: 'quiet', textContent: t, onclick: () => heads[i].scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }) }))), { 'aria-label': 'Parts of This Tab' }));
     list.replaceChildren(...out);
+    const waits = still && list.querySelector(`.bind[data-row="${still.row}"]`);
+    if (waits) hear(still.row, still.label, waits);
     list.scrollTop = way ? 0 : top;
     if (way) { list.style.setProperty('--way', way * 18 + 'px'); list.classList.remove('enter'); list.offsetWidth; list.classList.add('enter'); }
     else list.classList.remove('enter');

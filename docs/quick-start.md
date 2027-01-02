@@ -49,6 +49,8 @@ Windows only. Turn on **Controls > Keyboard and Mouse**, then press **Play**.
 - **Controller Too:** both work at the same time. The game follows whichever one you used last.
 - **Start Over:** **Reset All Keys** brings back the usual ones.
 
+![The Controls tab, waiting for a new key](launcher-keys.png)
+
 ## Mods
 
 Windows only, and for story mode.

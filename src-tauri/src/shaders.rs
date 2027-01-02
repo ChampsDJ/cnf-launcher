@@ -90,8 +90,11 @@ pub fn follow(logs: &Path, since: SystemTime, alive: impl Fn() -> bool, tell: im
     let (mut p, mut file, mut told) = (Progress::default(), None::<(PathBuf, u64, Vec<u8>)>, String::new());
     loop {
         let on = alive();
-        if file.is_none() {
-            file = log_since(logs, since).map(|f| (f, 0, Vec::new()));
+        // (Always the newest: cnf can end and start itself again, which begins another.)
+        if let Some(newest) = log_since(logs, since)
+            && file.as_ref().is_none_or(|f| f.0 != newest)
+        {
+            (p, file) = (Progress::default(), Some((newest, 0, Vec::new())));
         }
         if let Some((path, at, rest)) = &mut file
             && let Ok(mut f) = std::fs::File::open(path)
@@ -165,6 +168,19 @@ mod tests {
         assert!(!follow(&t, since, || false, |_| {}));
         std::fs::write(t.join("cnf-new.log"), LOG.join("\n") + "\n").unwrap();
         assert!(follow(&t, since, || true, |_| {}));
+        // cnf starts itself again: its newer log counts, from its beginning.
+        std::fs::write(t.join("cnf-new.log"), LOG[..5].join("\n") + "\n").unwrap();
+        let newer = t.join("cnf-newer.log");
+        let writes = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(900));
+            std::fs::write(&newer, format!("{}\n", LOG[0])).unwrap();
+            std::thread::sleep(Duration::from_millis(900));
+            std::fs::write(&newer, LOG.join("\n") + "\n").unwrap();
+        });
+        let told = std::cell::RefCell::new(Vec::new());
+        assert!(follow(&t, since, || true, |s| told.borrow_mut().push(s.to_owned())));
+        writes.join().unwrap();
+        assert_eq!(*told.borrow(), ["Building shaders: 29%", "On the game's start screen. If it stays there, press its button."]);
         std::fs::remove_dir_all(&t).unwrap();
     }
 

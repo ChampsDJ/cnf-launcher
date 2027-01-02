@@ -265,6 +265,8 @@ if (!real) {
     // ---- its keys: a click on one, then the new one ----
     const usual = fs.readFileSync(path.join(here, '../keyboard/truekeys/config/truekeys.ini'), 'utf8'), keysFile = () => text('keyboard/truekeys.ini');
     fs.writeFileSync(at('keyboard/truekeys.ini'), usual); await js(`go('display'); go('controls')`);
+    // (The list shows at once what it was, and then what the file says now.)
+    await js('keysRead()');
     await until(`document.querySelectorAll('.bind').length === 34`, 'the keys are not listed');
     const shown = (row) => js(`document.querySelector('.bind[data-row=${row}]').textContent`);
     const point = (row) => js(`(()=>{const b=document.querySelector('.bind[data-row=${row}]');b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
@@ -286,6 +288,8 @@ if (!real) {
     await hear('reload'); await press('Escape', 'Escape', 27); check(await shown('reload') === 'Mouse 5' && keysFile() === same, 'Esc does not stop it');
     await hear('reload'); await mouse(await point('reload')); check(await shown('reload') === 'Mouse 5' && keysFile() === same, 'a second click does not stop it');
     await hear('reload'); await js(`go('display'); go('controls')`); await press('k', 'KeyK', 75); await sleep(300); check(keysFile() === same, 'it listens on after the page is left');
+    await hear('reload'); fs.writeFileSync(at('keyboard/truekeys.ini'), usual); await js('keysRead()'); check(await shown('phone') === 'N' && await shown('reload') === 'Press a Key', 'it stops listening when the list is read again');
+    await press('Escape', 'Escape', 27); check(await shown('reload') === 'R', 'the key that was read again is not shown'); fs.writeFileSync(at('keyboard/truekeys.ini'), same); await js('keysRead()');
     // Mouse speed, all back to the usual, and the file changed by hand.
     await js(`(()=>{const i=document.querySelector('#list [aria-label="Mouse Speed"]');i.value=2;i.dispatchEvent(new Event('input'));i.dispatchEvent(new Event('change'))})()`);
     await until(`bound.mouse.sensitivity[0] === '2'`, 'the mouse speed is not kept'); check(/^sensitivity = 2\r?$/m.test(keysFile()), 'the mouse speed is not in the file');

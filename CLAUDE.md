@@ -114,9 +114,9 @@ about 5 seconds later.
 
 - A Menyoo session with a second PC, which may run Windows
 - A changed key, and a controller plugged in while playing with the keyboard
-- A whole evening with a controller, without the PC going to sleep
 
-The owner has played with real keys, Kerosene and Menyoo on Linux, and they work.
+The owner has played with real keys, Kerosene and Menyoo on Linux, and they work. The PC stayed awake too: KDE listed
+the launcher's block during the game, and it was gone afterward.
 The display changes work on the owner's PC with two monitors, under KDE with Wayland. X11 isn't tried.
 
 If a mod causes trouble: Kerosene's `src/wine.cpp` lists what differs under Wine, such as menu keys that don't arrive under Gamescope.

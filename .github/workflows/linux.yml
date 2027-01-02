@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb openbox fonts-noto-core
+      - run: sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 webkit2gtk-driver xvfb openbox xdotool fonts-noto-core
       - uses: actions/download-artifact@v8
         with:
           name: cnf-launcher-linux

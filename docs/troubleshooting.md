@@ -6,8 +6,9 @@
 
 | Message | What to Do |
 | --- | --- |
-| **Find the Game** (on the big button) | Click it and pick `game_scarlett_master.exe`. |
-| **shaders.rpf is not next to it** | Pick the executable inside the full game folder. |
+| **Find the Game** (on the big button) | Click it and pick your game's folder, the one with `game_scarlett_master.exe` in it. |
+| **game_scarlett_master.exe is not in that folder** | Pick the folder that file is in, not one above or inside it. |
+| **shaders.rpf is missing** | The game's files aren't all there. Copy the rest of the game into that folder. |
 | **... is not linked to ...** | CNF already had its own folder, or the link leads to another one. See [Install](install.md#install). |
 | **The folder link ... leads nowhere** | You probably moved your CNF folder. See [The Folder Link](install.md#the-folder-link). |
 | **CNF is already running** | Close the game. If you can't see it, end `cnf.exe` in Task Manager. |

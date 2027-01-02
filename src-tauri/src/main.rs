@@ -51,11 +51,11 @@ fn game() -> Option<PathBuf> {
 }
 
 fn game_problem() -> Option<String> {
-    let Some(g) = game() else { return Some(format!("Choose the game first ({GAME_EXE}).")) };
+    let Some(g) = game() else { return Some(format!("Choose the game's folder first, the one with {GAME_EXE} in it.")) };
     if !g.is_file() {
         return Some(format!("{} is not there.", g.display()));
     }
-    (!g.with_file_name("shaders.rpf").is_file()).then(|| "That isn't the game's executable: shaders.rpf is not next to it.".to_owned())
+    (!g.with_file_name("shaders.rpf").is_file()).then(|| "The game's folder doesn't have the whole game: shaders.rpf is missing.".to_owned())
 }
 
 /// (section, key, value) of settings.ini, and the launcher's own options (wait_for_shaders kept its name from the first launcher).
@@ -130,14 +130,24 @@ fn sizes() -> Value {
     json!({ "texture": size(&data().join("texture_cache")), "data": size(&data().join("zlib_cache")), "saves": size(&data().join("GameSave")) })
 }
 
-/// Lets the user choose the game's executable. None: it was cancelled.
+/// The game's executable in the folder the user chose, if the game is really there.
+fn game_in(folder: &Path) -> Result<PathBuf, String> {
+    let exe = folder.join(GAME_EXE);
+    if !exe.is_file() {
+        return Err(format!("{GAME_EXE} is not in that folder. Choose the folder it's in."));
+    }
+    if !folder.join("shaders.rpf").is_file() {
+        return Err("That folder doesn't have the whole game: shaders.rpf is missing.".into());
+    }
+    Ok(exe)
+}
+
+/// Lets the user choose the game's folder. None: it was cancelled.
 #[tauri::command(async)]
 fn pick_game(window: tauri::WebviewWindow) -> Result<Option<PathBuf>, String> {
     let start = game().and_then(|g| g.parent().map(Path::to_owned)).filter(|d| d.is_dir());
-    let Some(path) = os::pick(&window, start)? else { return Ok(None) };
-    if !path.with_file_name("shaders.rpf").is_file() {
-        return Err("That isn't the game's executable: shaders.rpf is not next to it.".into());
-    }
+    let Some(folder) = os::pick(&window, start)? else { return Ok(None) };
+    let path = game_in(&folder)?;
     ini::write(&os::game_txt(&data()), &format!("{}{}", path.display(), os::LINE))?;
     Ok(Some(path))
 }
@@ -430,6 +440,18 @@ mod tests {
         let v = env!("CARGO_PKG_VERSION");
         assert!(include_str!("../../src/index.html").contains(&format!("Launcher <b>v{}</b>", v.strip_suffix(".0").unwrap_or(v))));
         assert!(include_str!("../tauri.conf.json").contains(&format!("\"version\": \"{v}\"")));
+    }
+
+    #[test]
+    fn the_game_is_found_in_its_folder() {
+        let t = std::env::temp_dir().join(format!("cnf-launcher-game-{}", std::process::id()));
+        std::fs::create_dir_all(&t).unwrap();
+        assert!(game_in(&t).unwrap_err().contains(GAME_EXE));
+        std::fs::write(t.join(GAME_EXE), "").unwrap();
+        assert!(game_in(&t).unwrap_err().contains("shaders.rpf"));
+        std::fs::write(t.join("shaders.rpf"), "").unwrap();
+        assert_eq!(game_in(&t).unwrap(), t.join(GAME_EXE));
+        std::fs::remove_dir_all(&t).unwrap();
     }
 
     #[test]

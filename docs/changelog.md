@@ -2,6 +2,12 @@
 
 [Home](../README.md) · [All Releases](https://github.com/ChampsDJ/cnf-launcher/releases)
 
+## 1.0.1 (January 1, 2027)
+
+- **Find the Game** and **Change** ask for your game's folder, not its `.exe`
+- Clearer messages when it's the wrong folder, or when the game isn't all there
+- The **Game** tab shows the game's folder
+
 ## 1.0 (January 1, 2027)
 
 The first public release, for Windows and Linux, and CNF build `ee424ca0e9`.

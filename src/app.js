@@ -170,7 +170,7 @@ function gamePage() {
   const group = (name, ...rows) => el('section', { className: 'group' }, el('h3', { textContent: name }), el('div', { className: 'rows' }, ...rows));
   return [
     group('This Launcher', line(`Version ${short(info.version)}`, newer ? `Version ${newer} is ready.` : '', newer ? b('Update', update) : b('Check Now', async () => { if (!(await look())) toast('This is the newest version.', true); }), b('Release Notes', open('news')))),
-    group('Game', line('Game File', info.game || 'Not chosen yet', b('Change', async () => { if (await call('pick_game')) await reload(); })),
+    group('Game', line('Game Folder', info.game ? info.game.replace(/[\\/][^\\/]*$/, '') : 'Not chosen yet', b('Change', async () => { if (await call('pick_game')) await reload(); })),
       info.stutter ? line('Stutter Fix', 'For stutter every few seconds. NVIDIA cards only. Gives cnf.exe a larger shader heap.', b('Fix Stutter', fixStutter)) : ''),
     group('Saves', line(info.players?.list.length > 1 ? `CNF Saves: ${playing().name}` : 'CNF Saves', sizes ? gb(sizes.saves) : '', b('Back Up', async () => toast(await call('backup_saves'), true)), b('Open Folder', open('saves')), b('Open Backups', open('backups'))),
       line('Saves From Another PC', 'Unpack them into a folder first. Then F11 in the game, System, Import saves, and pick that folder.')),

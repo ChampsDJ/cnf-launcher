@@ -4,7 +4,8 @@
 
 ## Your First Game
 
-1. Open **CNF Launcher**. If the big button says **Find the Game**, click it and pick `game_scarlett_master.exe`.
+1. Open **CNF Launcher**. If the big button says **Find the Game**, click it and pick your game's folder, the one with
+   `game_scarlett_master.exe` in it.
 2. Pick a **Console Preset**: Series S, Series X or PS5 Pro.
 3. Press **Play**. The first start is slow while CNF converts audio and builds shaders. Later starts are faster.
 

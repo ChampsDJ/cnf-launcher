@@ -171,6 +171,23 @@ fs.writeFileSync(at('players/players.json'), list); await js('reload()'); await 
 console.log('players: checked');
 }
 
+// ---- the folder picker, by its own keys (Linux) ----
+if (linux && !real) {
+  const title = 'Choose the Game.s Folder', x = (...a) => { try { return execFileSync('timeout', ['20', 'xdotool', ...a], { encoding: 'utf8' }).trim(); } catch { return ''; } };
+  const choose = async (folder) => {
+    await js(`window.__picked = ''; call('pick_game').then((v) => { __picked = 'ok ' + v; }, (e) => { __picked = 'no ' + e; }); 1`);
+    const w = x('search', '--sync', '--onlyvisible', '--name', title).split('\n')[0]; if (!w) return 'the folder picker did not open';
+    await sleep(1000); x('windowactivate', '--sync', w); x('key', 'ctrl+l'); await sleep(500); x('key', 'ctrl+a'); x('type', '--delay', '15', folder); await sleep(700);
+    for (let i = 0; i < 4 && !(await js('__picked')); i++) { x('key', 'Return'); await sleep(1000); }
+    return js('__picked');
+  };
+  fs.mkdirSync(path.join(base, 'half')); fs.writeFileSync(path.join(base, 'half/game_scarlett_master.exe'), '');
+  const no = await choose(path.join(base, 'half')), yes = await choose(path.join(base, 'game'));
+  check(/^no .*shaders\.rpf is missing/.test(no), `a folder without the whole game: ${no}`);
+  check(yes === `ok ${path.join(base, 'game/game_scarlett_master.exe')}` && fs.readFileSync(gameTxt, 'utf8').trim() === yes.slice(3), `the game's folder: ${yes}`);
+  console.log('folder picker: checked');
+}
+
 // ---- Play, with the stand-in ----
 fs.mkdirSync(path.dirname(gameTxt), { recursive: true }); fs.writeFileSync(gameTxt, at('../game/game_scarlett_master.exe')); await js('reload()');
 await js(`save({ '@vram_cap': '6144', '@skip_intro': 'on' }); writing`); await js(`for (let i = 0; i < 3; i++) document.querySelector('#play').click()`);

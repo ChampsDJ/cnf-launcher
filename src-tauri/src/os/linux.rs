@@ -160,18 +160,14 @@ pub fn show(what: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The desktop's file picker over the launcher's window. None: it was cancelled.
+/// The desktop's folder picker over the launcher's window. None: it was cancelled.
 pub fn pick(window: &tauri::WebviewWindow, start: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
     use gtk::prelude::*;
     let (give, take) = std::sync::mpsc::channel();
     let w = window.clone();
     let open = move || {
         let parent = w.gtk_window().ok();
-        let d = gtk::FileChooserNative::new(Some("Choose game_scarlett_master.exe"), parent.as_ref(), gtk::FileChooserAction::Open, Some("Open"), Some("Cancel"));
-        let programs = gtk::FileFilter::new();
-        programs.set_name(Some("Programs"));
-        programs.add_pattern("*.exe");
-        d.add_filter(programs);
+        let d = gtk::FileChooserNative::new(Some("Choose the Game's Folder"), parent.as_ref(), gtk::FileChooserAction::SelectFolder, Some("Select"), Some("Cancel"));
         if let Some(s) = start {
             d.set_current_folder(s);
         }
@@ -179,7 +175,7 @@ pub fn pick(window: &tauri::WebviewWindow, start: Option<PathBuf>) -> Result<Opt
         let _ = give.send(picked);
     };
     window.run_on_main_thread(open).map_err(|e| e.to_string())?;
-    take.recv().map_err(|_| "The file picker stopped.".to_owned())
+    take.recv().map_err(|_| "The folder picker stopped.".to_owned())
 }
 
 /// The time here, for the name of a backup.

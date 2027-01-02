@@ -78,11 +78,10 @@ pub fn show(what: &str) -> Result<(), String> {
     Command::new("explorer.exe").raw_arg(format!("\"{what}\"")).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Windows' file picker over the launcher's window. None: it was cancelled.
+/// Windows' folder picker over the launcher's window. None: it was cancelled.
 pub fn pick(window: &tauri::WebviewWindow, start: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
     use windows::Win32::System::Com::*;
-    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::{FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH};
+    use windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, SIGDN_FILESYSPATH};
     let owner = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
     std::thread::spawn(move || {
         // SAFETY: COM is set up on this thread for as long as its objects live; the path is freed after it was copied.
@@ -90,9 +89,8 @@ pub fn pick(window: &tauri::WebviewWindow, start: Option<PathBuf>) -> Result<Opt
             CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).ok()?;
             let picked = (|| {
                 let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
-                d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST)?;
-                d.SetTitle(w!("Choose game_scarlett_master.exe"))?;
-                d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: w!("Programs"), pszSpec: w!("*.exe") }])?;
+                d.SetOptions(d.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_PICKFOLDERS)?;
+                d.SetTitle(w!("Choose the Game's Folder"))?;
                 if let Some(s) = &start
                     && let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(s.as_os_str()), None)
                 {
@@ -112,7 +110,7 @@ pub fn pick(window: &tauri::WebviewWindow, start: Option<PathBuf>) -> Result<Opt
         }
     })
     .join()
-    .map_err(|_| "The file picker stopped.".to_owned())?
+    .map_err(|_| "The folder picker stopped.".to_owned())?
     .map_err(|e: windows::core::Error| format!("The file picker could not be opened: {e}"))
 }
 

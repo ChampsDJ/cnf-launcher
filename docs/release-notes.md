@@ -2,6 +2,13 @@
 
 **[Quick Start](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/quick-start.md)** · **[Install](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/install.md)** · **[Troubleshooting](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/troubleshooting.md)** · **[FAQ](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/faq.md)** · **[Development](https://github.com/ChampsDJ/cnf-launcher/blob/main/docs/development.md)**
 
+## New in 1.0.1
+
+**Pick your game's folder, not its `.exe`.** The launcher finds the right file inside, and tells you what's missing if it can't.
+A game you've already picked keeps working.
+
+Coming from 1.0? Click **Update** in the launcher. Your players, saves and settings stay.
+
 ## Starting From Zero
 
 On the morning of January 1, 2027, CNF 2.0 came out and this launcher didn't exist. By the end of the day it was 1.0. Best New Year's Day ever.
@@ -33,9 +40,9 @@ A full code review came before this release, and its fixes are in here. GitHub t
 | **Players switched back and forth** | Everyone's saves stay their own |
 | **Damaged files and interrupted switches** | Nothing is overwritten, and you're told what's wrong |
 | **A full update, and a bad one** | The launcher replaces itself and reopens, and refuses a download that doesn't match |
-| **18 code tests** | Settings files, players, backups, updates and the folder link |
+| **19 code tests** | Settings files, finding the game, players, backups, updates and the folder link |
 
-Running the real game isn't part of GitHub's tests, because its files can't be shared. That part was done by hand, by playing with builds from the same day.
+Running the real game isn't part of GitHub's tests, because its files can't be shared. That part was done by hand with 1.0. 1.0.1 only changes how you pick the game.
 
 ## Get Started
 

@@ -3119,7 +3119,7 @@ const CATALOG = {
    ]
   ],
   "t": "toggle",
-  "desc": "Loads Kerosene and the other mods in the mods folder when the game starts. Off plays without them, and nothing is deleted. Story mode only.",
+  "desc": "Loads Kerosene, Menyoo and the other mods in the mods folder when the game starts. Off plays without them, and nothing is deleted. Story mode only.",
   "s": "@"
  },
  "@skip_start": {

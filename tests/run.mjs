@@ -17,8 +17,8 @@ const exe = path.join(base, linux ? 'cnf-launcher' : 'cnf-launcher.exe'); fs.cop
 const cnfFolder = linux ? path.join(base, 'appdata/cnf/prefix/pfx/drive_c/users/steamuser/AppData/Local/cnf') : path.join(base, 'appdata/cnf'), gameTxt = linux ? path.join(base, 'appdata/cnf/game.txt') : at('data/game.txt');
 
 // What stands in for GitHub: no release at first.
-let releases = [], file = Buffer.alloc(0), kero = {}, keroZip = Buffer.alloc(0);
-const hub = http.createServer((q, a) => { if (q.url === '/releases') a.end(JSON.stringify(releases)); else if (q.url === '/file') a.end(file); else if (q.url === '/kerosene') a.end(JSON.stringify(kero)); else if (q.url === '/kerosene.zip') a.end(keroZip); else { a.statusCode = 404; a.end(); } });
+let releases = [], file = Buffer.alloc(0), kero = {}, keroZip = Buffer.alloc(0), meny = {}, menyZip = Buffer.alloc(0);
+const hub = http.createServer((q, a) => { if (q.url === '/releases') a.end(JSON.stringify(releases)); else if (q.url === '/file') a.end(file); else if (q.url === '/kerosene') a.end(JSON.stringify(kero)); else if (q.url === '/kerosene.zip') a.end(keroZip); else if (q.url === '/menyoo') a.end(JSON.stringify(meny)); else if (q.url === '/menyoo.zip') a.end(menyZip); else { a.statusCode = 404; a.end(); } });
 await new Promise((r) => hub.listen(0, '127.0.0.1', r));
 const port = 9377, here2 = `http://127.0.0.1:${hub.address().port}/`;
 const env = { ...process.env, CNF_LAUNCHER_ROOT: root, CNF_LAUNCHER_UPDATES: here2, ...(linux ? { XDG_DATA_HOME: path.join(base, 'appdata'), TAURI_WEBVIEW_AUTOMATION: 'true' } : { LOCALAPPDATA: path.join(base, 'appdata'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }) };
@@ -338,7 +338,7 @@ if (!real) {
     await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740);
     console.log('keys: checked');
 
-    // ---- mods: Kerosene put in, renewed and taken away, and another mod switched ----
+    // ---- mods: Kerosene put in, renewed and taken away, Menyoo, which needs it, and another mod switched ----
     const pack = (version, files, sum) => {
       const from = path.join(base, 'kero'); fs.rmSync(from, { recursive: true, force: true }); for (const [f, t] of Object.entries({ 'licenses/a.txt': 'a', 'install.bat': 'no', 'bin/xinput1_4.dll': 'no', ...files })) { fs.mkdirSync(path.dirname(path.join(from, f)), { recursive: true }); fs.writeFileSync(path.join(from, f), t); }
       execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', path.join(base, 'kero.zip'), '-C', from, '.']); keroZip = fs.readFileSync(path.join(base, 'kero.zip'));
@@ -348,6 +348,9 @@ if (!real) {
     const listed = (t) => until(`document.querySelector('#list').textContent.includes(${JSON.stringify(t)})`, `the Mods tab does not say: ${t}`);
     const look = async (name) => { for (const sky of ['day', 'night']) for (const [w, h] of [[1020, 540], [1180, 740], [2560, 1392]]) { await js(`document.querySelector('[data-sky=${sky}]').click()`); await size(w, h); await sleep(400); const r = await js(fits); check(!r, `${name}, ${sky}, ${w}x${h}: ${r}`); await shot(`${name}-${sky}-${w}`); } await js(`document.querySelector('[data-sky=day]').click()`); await size(1180, 740); };
     await js(`go('mods')`); await listed('Install Kerosene first'); await look('mods-none');
+    const its = (name) => js(`document.querySelector('#list [aria-label="${name}"]').click()`), blocked = (name) => js(`document.querySelector('#list [aria-label="${name}"]').disabled`);
+    await listed('Needs Kerosene. Install that first.'); check(await blocked('Install Menyoo') && !(await blocked('Install Kerosene')), 'Menyoo can be installed without Kerosene');
+    check((await js(`call('mods_install', { menyoo: true }).then(() => '', (e) => e)`)).includes('needs Kerosene'), 'Menyoo was installed without Kerosene');
     pack('1.0-alpha', { 'mods/ViceHook.dll': 'h1', 'mods/Kerosene.asi': 'k1', 'mods/Kerosene/a.txt': 'a' }, '0'.repeat(64));
     const backups = () => fs.existsSync(at('save-backups')) ? fs.readdirSync(at('save-backups')).length : 0, had = backups();
     await button('Install'); check(await js(`document.querySelector('#ask').open`), 'Kerosene is installed without asking'); await js(`document.querySelector('#ask [value=no]').click()`); await sleep(300); check(!fs.existsSync(at('mods')), 'installed after a No');
@@ -365,8 +368,22 @@ if (!real) {
     await js(`save({ '@mods': 'off', '@check_updates': 'off' }, false); writing`); check(await once() === 'The game closed normally.' && !fs.existsSync(dll) && /MODS=(\r?\n|$)/.test(text('bin/seen.txt')), 'mods that are off are given to the game');
     // Kerosene's own installer puts ViceHook's loader where the add-on goes.
     const loader = Buffer.from('xViceHookLoader.log', 'utf16le'); fs.writeFileSync(dll, loader); await js(`save({ '@mods': 'on' }, false); writing`); await once(); check(!fs.readFileSync(dll).equals(loader) && fs.readFileSync(`${dll}.vicehook`).equals(loader), "ViceHook's own loader is in the way");
-    await js(`go('display'); go('mods')`); await listed('Version 1.1.'); await button('Remove'); await yes(); await listed('A menu for story mode');
+    const packM = (version) => {
+      const top = `Menyoo-Online-v${version}-Windows-x64`, from = path.join(base, 'meny'); fs.rmSync(from, { recursive: true, force: true }); for (const [f, t] of [['bins/online/dxgi.dll', `m${version}`], ['LICENSE', 'l'], ['menyoo-server.exe', 'no']]) { fs.mkdirSync(path.dirname(path.join(from, top, f)), { recursive: true }); fs.writeFileSync(path.join(from, top, f), t); }
+      execFileSync(path.join(process.env.SystemRoot, 'System32/tar.exe'), ['-a', '-cf', path.join(base, 'meny.zip'), '-C', from, top]); menyZip = fs.readFileSync(path.join(base, 'meny.zip'));
+      meny = { tag_name: `v${version}`, assets: [{ name: `Menyoo-DX12-v${version}-Windows-x64.zip` }, { name: `${top}.zip`, browser_download_url: `${here2}menyoo.zip`, digest: `sha256:${crypto.createHash('sha256').update(menyZip).digest('hex')}` }] };
+    };
+    const on = async (is) => until(`document.querySelector('#list [aria-label=Menyoo]')?.ariaChecked === '${is}' && !busy`, `Menyoo is not ${is ? 'on' : 'off'}: ${await js(`document.querySelector('#toast').textContent`)}`);
+    packM('4.3.2'); await js(`go('display'); go('mods')`); await listed('Version 1.1.'); await its('Install Menyoo'); check(/Kerosene is installed and Load Mods is on/.test(await js(`document.querySelector('#ask').textContent`)), 'it is not said that Menyoo needs Kerosene'); await yes(); await on(true);
+    check(text('mods/Menyoo.asi') === 'm4.3.2' && text('mods/menyooStuff/menyooConfig.ini').includes('open_key = 123') && !fs.existsSync(at('mods/menyoo-server.exe')) && !fs.existsSync(at('mods-download')), 'Menyoo is not where it goes'); await look('mods-menyoo');
+    await js(`save({ '@mods': 'off' })`); await listed('Needs Kerosene and Load Mods, which is off.'); await js(`save({ '@mods': 'on' }); writing`);
+    await its('Menyoo'); await on(false); check(fs.existsSync(at('mods/Menyoo.asi.off')) && !fs.existsSync(at('mods/Menyoo.asi')), 'Menyoo is still on');
+    packM('4.4.0'); await js(`go('display'); menyoo = null; save({ '@check_updates': 'on' }, false); go('mods')`); await listed('Version 4.4.0 is ready'); await its('Update Menyoo'); await yes(); await listed('Version 4.4.0. F12'); check(text('mods/Menyoo.asi.off') === 'm4.4.0' && !fs.existsSync(at('mods/Menyoo.asi')), 'an update turned Menyoo on');
+    await js(`save({ '@check_updates': 'off' }, false); writing`); await its('Menyoo'); await on(true);
+    await js(`go('display'); go('mods')`); await listed('Version 1.1.'); await button('Remove'); check(/so it is turned off/.test(await js(`document.querySelector('#ask').textContent`)), 'it is not said that Menyoo goes off'); await yes(); await listed('A menu for story mode');
     check(!fs.existsSync(at('mods/Kerosene.asi')) && text('mods/Kerosene/settings.ini') === 'mine' && text('mods/ViceHook.dll') === 'h2' && text('mods/Other.asi') === 'o', 'Remove took or left the wrong files');
+    check(fs.existsSync(at('mods/Menyoo.asi.off')) && !fs.existsSync(at('mods/Menyoo.asi')) && await blocked('Menyoo') && await blocked('Reinstall Menyoo'), 'Menyoo is on without Kerosene'); await its('Remove Menyoo'); await yes(); await listed('Online co-op');
+    check(!fs.existsSync(at('mods/Menyoo.asi.off')) && fs.existsSync(at('mods/menyooStuff/menyooConfig.ini')), 'removing Menyoo took or left the wrong files');
     await js(`save({ '@mods': 'off' }, false); writing`); await once();
     console.log('mods: checked');
   }

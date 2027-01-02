@@ -8,6 +8,8 @@ mod ini;
 mod keyboard;
 mod keys;
 #[cfg(windows)]
+mod menyoo;
+#[cfg(windows)]
 mod mods;
 mod os;
 mod players;
@@ -468,6 +470,8 @@ fn open(what: String) -> Result<(), String> {
         #[cfg(windows)]
         "kerosene" => return os::show(mods::PAGE),
         #[cfg(windows)]
+        "menyoo" => return os::show(menyoo::PAGE),
+        #[cfg(windows)]
         "mods" => {
             let p = mods::folder(root());
             std::fs::create_dir_all(&p).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -510,7 +514,7 @@ fn backup_restore(name: String, automatic: bool) -> Result<(), String> {
     saves::restore(root(), &name, automatic)
 }
 
-/// Kerosene and the other mods, and the version of Kerosene that GitHub has (`newest`).
+/// Kerosene, Menyoo and the other mods, and the version that GitHub has (`newest`).
 #[cfg(windows)]
 #[tauri::command(async)]
 fn mods_read() -> Value {
@@ -519,8 +523,8 @@ fn mods_read() -> Value {
 
 #[cfg(windows)]
 #[tauri::command(async)]
-fn mods_newest() -> Result<String, String> {
-    mods::newest().map(|r| r.version)
+fn mods_newest(menyoo: bool) -> Result<String, String> {
+    if menyoo { menyoo::newest() } else { mods::newest() }.map(|r| r.version)
 }
 
 #[cfg(windows)]
@@ -529,24 +533,24 @@ fn mods_rest() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     if os::cnf_runs() { Err("Close the game first, then change its mods.".into()) } else { Ok(start) }
 }
 
-/// Installs the newest Kerosene, or puts it in the place of an older one, after a copy of the saves.
+/// Installs the newest Kerosene or Menyoo, or puts it in the place of an older one, after a copy of the saves.
 #[cfg(windows)]
 #[tauri::command(async)]
-fn mods_install() -> Result<(), String> {
+fn mods_install(menyoo: bool) -> Result<(), String> {
     drop(mods_rest()?);
-    let new = mods::fetch(root())?;
+    let new = if menyoo { menyoo::fetch(root()) } else { mods::fetch(root()) }?;
     let _start = mods_rest()?;
     if data().join("GameSave").is_dir() {
         saves::back_up(root())?;
     }
-    mods::install(root(), &new)
+    if menyoo { menyoo::install(root(), &new) } else { mods::install(root(), &new) }
 }
 
 #[cfg(windows)]
 #[tauri::command(async)]
-fn mods_remove() -> Result<(), String> {
+fn mods_remove(menyoo: bool) -> Result<(), String> {
     let _start = mods_rest()?;
-    mods::remove(root())
+    if menyoo { menyoo::remove(root()) } else { mods::remove(root()) }
 }
 
 #[cfg(windows)]

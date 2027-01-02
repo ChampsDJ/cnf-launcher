@@ -80,7 +80,7 @@ CNF-play\
   launch.cmd, configure.cmd, bin\   CNF 2.0
   data\           the current player's saves and settings, and the shared caches
   keyboard\       your keys and mouse speeds
-  mods\           Kerosene and other mods
+  mods\           Kerosene, Menyoo and other mods
   players\        the other players' saves and settings
   save-backups\   save backups, yours and the automatic ones
   logs\           one for each run

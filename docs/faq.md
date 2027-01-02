@@ -38,11 +38,19 @@ Nothing installs without a click. To look for one yourself, go to **Game > This 
 
 #### Does It Go Online?
 
-**Only to GitHub.** It looks for a new version when it opens, and for a new Kerosene when you open the **Mods** tab with Kerosene
-installed. To stop both, turn off **Game > Updates > Check for Launcher Updates**. It also goes there when you click Update,
+**Only to GitHub.** It looks for a new version when it opens, and for a new Kerosene or Menyoo when you open the **Mods** tab with
+them installed. To stop that, turn off **Game > Updates > Check for Launcher Updates**. It also goes there when you click Update,
 Install or Release Notes. There's no account and no tracking.
 
 Kerosene goes online by itself while you play. It asks GitHub and its own website for updates and a list of known bad files.
+
+Menyoo goes online when you open its **Online** page. Sessions with a code go through servers that are run for Menyoo. Players who
+connect directly can see each other's internet address.
+
+#### Can We Play Together?
+
+**Yes, with Menyoo, on Windows.** Each player needs their own PC, game files and CNF, and Menyoo needs Kerosene. See
+[Online Co-Op With Menyoo](quick-start.md#online-co-op-with-menyoo).
 
 #### Does It Run on Linux?
 
@@ -72,8 +80,8 @@ before you run it.
 
 #### Are Mods Safe?
 
-**Only use mods you trust.** A mod can do anything a program can. The launcher downloads Kerosene from its own GitHub page and checks
-the file, but it doesn't check other mods. Your saves are backed up before Kerosene is installed. Use mods in story mode only.
+**Only use mods you trust.** A mod can do anything a program can. The launcher downloads Kerosene and Menyoo from their own GitHub
+pages and checks the files, but it doesn't check other mods. Your saves are backed up before either is installed. Use mods in story mode only.
 
 ---
 

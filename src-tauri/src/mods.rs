@@ -1,7 +1,7 @@
-//! Mods: Kerosene, the story mode menu, with ViceHook, which loads it and the other .asi mods beside it. They are in mods\ in the play
+//! Mods: Kerosene, the story mode menu, with ViceHook, which loads it and the other .asi mods beside it (Menyoo is in menyoo.rs). They are in mods\ in the play
 //! folder, where Kerosene's own installer puts them too. The launcher downloads Kerosene from its releases on GitHub; the add-on in
 //! keyboard/ loads ViceHook into the game. Windows only.
-use crate::{ini, os, update};
+use crate::{ini, menyoo, os, update};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
@@ -28,27 +28,40 @@ pub fn there(root: &Path) -> bool {
     folder(root).join(HOOK).is_file()
 }
 
-/// The newest release's file for CNF.
-fn release(said: &str, files: &str) -> Result<Release, String> {
-    let odd = || "GitHub gave an answer about Kerosene that the launcher doesn't understand.".to_owned();
+/// The newest release's file for CNF. `file` is its name for a version.
+fn release(said: &str, files: &str, what: &str, file: &dyn Fn(&str) -> String) -> Result<Release, String> {
+    let odd = || format!("GitHub gave an answer about {what} that the launcher doesn't understand.");
     let r: Value = serde_json::from_str(said).map_err(|_| odd())?;
     let version = r["tag_name"].as_str().and_then(|t| t.strip_prefix('v')).ok_or_else(odd)?;
     if !version.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-')) {
         return Err(odd());
     }
-    let name = format!("Kerosene-{version}-larp.zip");
-    let file = r["assets"].as_array().and_then(|a| a.iter().find(|f| f["name"] == name.as_str())).ok_or("The newest Kerosene has no file for CNF.")?;
+    let name = file(version);
+    let file = r["assets"].as_array().and_then(|a| a.iter().find(|f| f["name"] == name.as_str())).ok_or_else(|| format!("The newest {what} has no file for CNF."))?;
     let url = file["browser_download_url"].as_str().filter(|u| u.starts_with(files)).ok_or_else(odd)?.to_owned();
     let sha256 = file["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).filter(|d| d.len() == 64).ok_or_else(odd)?.to_lowercase();
     Ok(Release { version: version.to_owned(), url, sha256 })
 }
 
-pub fn newest() -> Result<Release, String> {
+pub fn newest_of(newest: &str, files: &str, test: &str, what: &str, file: &dyn Fn(&str) -> String) -> Result<Release, String> {
     let (ask, files, rule) = match update::test_place() {
-        Some(u) => (format!("{u}kerosene"), u, "=http"),
-        None => (NEWEST.into(), FILES.into(), "=https"),
+        Some(u) => (format!("{u}{test}"), u, "=http"),
+        None => (newest.into(), files.into(), "=https"),
     };
-    release(&String::from_utf8_lossy(&update::curl(&ask, rule, &["--max-time", "30"])?), &files)
+    release(&String::from_utf8_lossy(&update::curl(&ask, rule, &["--max-time", "30"])?), &files, what, file)
+}
+
+fn larp(version: &str) -> String {
+    format!("Kerosene-{version}-larp.zip")
+}
+
+pub fn newest() -> Result<Release, String> {
+    newest_of(NEWEST, FILES, "kerosene", "Kerosene", &larp)
+}
+
+/// Whether Kerosene is there, with what loads the mods beside it.
+pub fn with_kerosene(root: &Path) -> bool {
+    there(root) && folder(root).join(MENU).is_file()
 }
 
 /// A file's place in mods\ as a record or a zip names it; None if that leads out of it.
@@ -63,7 +76,7 @@ fn record(mods: &Path) -> Option<(String, BTreeSet<String>)> {
     Some((lines.next()?, lines.filter(|l| inside(l).is_some()).collect()))
 }
 
-/// (name without .asi, whether it is on) of the mods beside Kerosene.
+/// (name without .asi, whether it is on) of the mods beside Kerosene and Menyoo.
 fn others(mods: &Path) -> Vec<(String, bool)> {
     let Ok(all) = std::fs::read_dir(mods) else { return Vec::new() };
     let mut out: Vec<(String, bool)> = all
@@ -73,7 +86,7 @@ fn others(mods: &Path) -> Vec<(String, bool)> {
             let n = e.file_name().into_string().ok()?;
             let low = n.to_ascii_lowercase();
             let (cut, on) = if low.ends_with(".asi") { (4, true) } else if low.ends_with(".asi.off") { (8, false) } else { return None };
-            (!low.starts_with("kerosene.asi")).then(|| (n[..n.len() - cut].to_owned(), on))
+            (!low.starts_with("kerosene.asi") && !low.starts_with("menyoo.asi")).then(|| (n[..n.len() - cut].to_owned(), on))
         })
         .collect();
     out.sort_by_key(|m| m.0.to_lowercase());
@@ -82,11 +95,14 @@ fn others(mods: &Path) -> Vec<(String, bool)> {
 
 pub fn state(root: &Path) -> Value {
     let mods = folder(root);
-    let installed = mods.join(HOOK).is_file() && mods.join(MENU).is_file();
-    json!({ "installed": installed, "version": record(&mods).filter(|_| installed).map(|r| r.0), "hook": there(root), "others": others(&mods) })
+    let installed = with_kerosene(root);
+    json!({ "installed": installed, "version": record(&mods).filter(|_| installed).map(|r| r.0), "hook": there(root), "others": others(&mods), "menyoo": menyoo::state(root) })
 }
 
 pub fn switch(root: &Path, name: &str, on: bool) -> Result<(), String> {
+    if name == menyoo::NAME {
+        return menyoo::switch(root, on);
+    }
     let mods = folder(root);
     if !others(&mods).iter().any(|m| m.0 == name) {
         return Err(format!("{name} is not in the mods folder any more."));
@@ -104,8 +120,8 @@ pub fn switch(root: &Path, name: &str, on: bool) -> Result<(), String> {
 
 /// What was downloaded, unpacked and checked, until it is put in its place.
 pub struct Ready {
-    version: String,
-    part: PathBuf,
+    pub version: String,
+    pub part: PathBuf,
 }
 
 impl Drop for Ready {
@@ -114,17 +130,22 @@ impl Drop for Ready {
     }
 }
 
-pub fn fetch(root: &Path) -> Result<Ready, String> {
-    let r = newest()?;
+/// Downloads a release and checks it. `unpack` gets the zip and the folder it goes to, and says whether all is there.
+pub fn put_together(root: &Path, r: &Release, unpack: impl FnOnce(&Path, &Path) -> Result<bool, String>) -> Result<Ready, String> {
     let part = root.join("mods-download");
     let _ = std::fs::remove_dir_all(&part);
     std::fs::create_dir(&part).map_err(|e| format!("{}: {e}", part.display()))?;
-    let ready = Ready { version: r.version, part };
-    let zip = ready.part.join("kerosene.zip");
+    let ready = Ready { version: r.version.clone(), part };
+    let zip = ready.part.join("mod.zip");
     update::download(&r.url, &r.sha256, &zip)?;
-    let out = os::tool("tar").arg("-xf").arg(&zip).arg("-C").arg(&ready.part).args(["mods", "licenses"]).output().map_err(|e| format!("tar: {e}"))?;
-    let has = |f: &str| ready.part.join("mods").join(f).is_file();
-    if out.status.success() && has(HOOK) && has(MENU) { Ok(ready) } else { Err("The download could not be unpacked.".into()) }
+    if unpack(&zip, &ready.part)? { Ok(ready) } else { Err("The download could not be unpacked.".into()) }
+}
+
+pub fn fetch(root: &Path) -> Result<Ready, String> {
+    put_together(root, &newest()?, |zip, part| {
+        let out = os::tool("tar").arg("-xf").arg(zip).arg("-C").arg(part).args(["mods", "licenses"]).output().map_err(|e| format!("tar: {e}"))?;
+        Ok(out.status.success() && [HOOK, MENU].iter().all(|f| part.join("mods").join(f).is_file()))
+    })
 }
 
 fn files(at: &Path, below: &str, out: &mut BTreeSet<String>) -> std::io::Result<()> {
@@ -164,8 +185,9 @@ pub fn install(root: &Path, new: &Ready) -> Result<(), String> {
     ini::write(&to.join(RECORD), &lines(&mut all.iter(), &new.version))
 }
 
-/// Takes Kerosene away. Its settings stay, and ViceHook too if other mods need it.
+/// Takes Kerosene away. Its settings stay, and ViceHook too if other mods need it. Menyoo needs Kerosene, so it is turned off.
 pub fn remove(root: &Path) -> Result<(), String> {
+    menyoo::switch(root, false)?;
     let mods = folder(root);
     let needed = !others(&mods).is_empty();
     let mut all = record(&mods).map(|r| r.1).unwrap_or_default();
@@ -201,12 +223,12 @@ mod tests {
     #[test]
     fn the_file_for_cnf_is_taken_and_no_other() {
         let good = format!("{FILES}v1.2-alpha/Kerosene-1.2-alpha-larp.zip");
-        let r = release(&said("v1.2-alpha", "Kerosene-1.2-alpha-larp.zip", &good), FILES).unwrap();
+        let r = release(&said("v1.2-alpha", "Kerosene-1.2-alpha-larp.zip", &good), FILES, "Kerosene", &larp).unwrap();
         assert_eq!((r.version.as_str(), r.url, r.sha256), ("1.2-alpha", good.clone(), "a".repeat(64)));
-        assert!(release(&said("v1.2", "Kerosene-1.1-larp.zip", &good), FILES).is_err());
-        assert!(release(&said("v1.2", "Kerosene-1.2-larp.zip", "https://elsewhere/x.zip"), FILES).is_err());
-        assert!(release(&said("v../x", "Kerosene-../x-larp.zip", &good), FILES).is_err());
-        assert!(release("no", FILES).is_err());
+        assert!(release(&said("v1.2", "Kerosene-1.1-larp.zip", &good), FILES, "Kerosene", &larp).is_err());
+        assert!(release(&said("v1.2", "Kerosene-1.2-larp.zip", "https://elsewhere/x.zip"), FILES, "Kerosene", &larp).is_err());
+        assert!(release(&said("v../x", "Kerosene-../x-larp.zip", &good), FILES, "Kerosene", &larp).is_err());
+        assert!(release("no", FILES, "Kerosene", &larp).is_err());
     }
 
     fn put(at: &Path, files: &[(&str, &str)]) {
@@ -230,9 +252,10 @@ mod tests {
             Ready { version: version.into(), part }
         };
         std::fs::create_dir_all(&t).unwrap();
-        assert_eq!(state(&t), json!({ "installed": false, "version": null, "hook": false, "others": [] }));
+        let none = json!({ "installed": false, "on": false, "version": null });
+        assert_eq!(state(&t), json!({ "menyoo": none.clone(), "installed": false, "version": null, "hook": false, "others": [] }));
         install(&t, &ready("1", &[("mods/ViceHook.dll", "h1"), ("mods/Kerosene.asi", "k1"), ("mods/Kerosene/old/x.txt", "x")])).unwrap();
-        assert_eq!(state(&t), json!({ "installed": true, "version": "1", "hook": true, "others": [] }));
+        assert_eq!(state(&t), json!({ "menyoo": none.clone(), "installed": true, "version": "1", "hook": true, "others": [] }));
         assert!(!t.join("part").exists() && read("Kerosene/licenses/a.txt").is_some());
         put(&mods, &[("Kerosene/settings.ini", "mine"), ("Other.asi", "o")]);
         install(&t, &ready("2", &[("mods/ViceHook.dll", "h2"), ("mods/Kerosene.asi", "k2"), ("mods/Kerosene/new.txt", "n")])).unwrap();

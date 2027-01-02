@@ -26,7 +26,7 @@
 | Display | Screen, resolution, FPS limit, upscaling, frame generation, the performance overlay |
 | Graphics | Visual quality, piece by piece: lighting, world, effects |
 | Controls | Controller settings, keyboard and mouse, and your keys (keys on Windows only) |
-| Mods | Kerosene and other mods (Windows only) |
+| Mods | Kerosene, Menyoo and other mods (Windows only) |
 | Advanced | Performance, cache sizes, troubleshooting, experimental options |
 | Game | Intro video, shaders, launcher updates, game file, saves, folders |
 
@@ -59,6 +59,20 @@ Windows only, and for story mode.
 2. Press **Play**. In the game, <kbd>F7</kbd> opens its menu, or <kbd>RB</kbd>+<kbd>Left</kbd> (R1+Left) on a controller.
 
 Other mods that end in `.asi` go in the mods folder. Each one gets its own switch. To play without any, turn off **Load Mods**.
+
+### Online Co-Op With Menyoo
+
+[Menyoo](https://github.com/joeplenty/menyoo-dx12) lets people play together, each on their own PC with their own game files and CNF.
+It isn't split screen.
+
+**Menyoo only works while Kerosene is installed and Load Mods is on.**
+
+1. Install Kerosene first, then click **Install** next to Menyoo. Every player does this, with the same version of Menyoo.
+2. In the game, <kbd>F12</kbd> opens Menyoo's menu, or <kbd>RB</kbd>+<kbd>Down</kbd> (R1+Down) on a controller. Open **Online**.
+3. Windows asks whether CNF may use your network. Playing together needs that. Allow it on private networks only.
+4. One player hosts. The others join from **Public & LAN Lobbies** in the same home, or with the host's code.
+
+Removing Kerosene turns Menyoo off. Menyoo's own page says it still has rough edges, so back up your saves now and then.
 
 ## Shaders
 
@@ -106,3 +120,4 @@ open during the game.
 | <kbd>F10</kbd> | Performance overlay |
 | <kbd>Shift</kbd>+<kbd>F10</kbd> | Next overlay style |
 | <kbd>F7</kbd>, or <kbd>RB</kbd>+<kbd>Left</kbd> (R1+Left) | Kerosene's menu, if it's installed |
+| <kbd>F12</kbd>, or <kbd>RB</kbd>+<kbd>Down</kbd> (R1+Down) | Menyoo's menu, if it's installed |

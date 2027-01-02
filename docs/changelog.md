@@ -11,6 +11,10 @@
 - **Play Time** for each player on the **Game** tab
 - **Photos** opens the photos you saved on the phone in the game
 
+**New on Windows**
+
+- **Menyoo:** online co-op from the **Mods** tab. It needs Kerosene, and **F12** opens its menu
+
 ## 1.1 (January 1, 2027)
 
 **New on Windows and Linux**

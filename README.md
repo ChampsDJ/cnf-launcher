@@ -35,6 +35,7 @@ CNF (`cnf.exe`) isn't included here or in any release. Get the official build fr
 - **Keyboard and Mouse:** play without a controller, rebind any key with a click, and switch to a controller whenever you like.
   Windows only.
 - **Mods:** install, update or remove Kerosene with one click, and turn other `.asi` mods on or off. Windows only.
+- **Online Co-Op:** install Menyoo, which needs Kerosene, and play together, each on your own PC. Windows only.
 - **Console Presets:** Series S, Series X and PS5 Pro.
 - **Players:** everyone has their own saves and settings on the same PC.
 - **Saves:** back them up with one click.
@@ -75,6 +76,8 @@ developer, or by the game's developer or publisher. All trademarks belong to the
 - **[Kerosene](https://github.com/ACDevkit/Kerosene)** by ACDevkit and **[ViceHook](https://github.com/0x000NULL/vicehook)** by
   0x000NULL are under the MIT license. They aren't included here. The launcher downloads them from Kerosene's releases when you
   click Install.
+- **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** by joeplenty is under the MIT license. It isn't included either. The
+  launcher downloads it from its own releases.
 
 The launcher's code is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE). TrueKeys is under version 3 only, so the
 Windows launcher, which has it inside, is under version 3 as a whole.

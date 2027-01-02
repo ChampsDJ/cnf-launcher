@@ -6,7 +6,7 @@ commands and a table of what's where. This file has what isn't there: the rules,
 ## Where Things Stand
 
 Version **1.1** is released for Windows and Linux. Restoring backups, automatic backups, play time and the Photos button are built for
-the next version, but not released. They haven't been tried with the real game on Linux yet.
+the next version, but not released. So is Menyoo in the Mods tab (Windows). They haven't been tried with the real game on Linux yet.
 
 | Version | What Came With It |
 | --- | --- |
@@ -69,6 +69,10 @@ release must stay too, because Linux 1.0 and 1.0.1 only look for `linux-v` tags.
   TrueKeys checks the game's bytes, which ViceHook changes.
 - TrueKeys and Skip Intro Video only start with the CNF build they were matched to (`ee424ca0e9`).
 - `logs\launcher-keyboard.txt` says "Keyboard and mouse: on" and "Mods: on", or why not.
+- Menyoo DX12 (MIT, online co-op) is downloaded from its GitHub releases too: `dxgi.dll` from the `Menyoo-Online` zip, put in `mods\` as
+  `Menyoo.asi`, which ViceHook loads. The launcher only allows it with Kerosene. Its usual key F7 and also F8 are Kerosene's, so the
+  launcher sets F12 and moves its menu to the right. Version 4.3.2 was tried in the real game on Windows: its menu, a session and its
+  own pretend player work. Two real PCs, the code servers, story co-op and Linux are not tried yet.
 - TrueKeys is GPL version 3 only. Kerosene and ViceHook aren't in the repo. Kerosene is downloaded from its GitHub releases.
 - The default keys are the same as in Darner. Keep them that way.
 
@@ -131,10 +135,4 @@ Build and test it locally first. Don't release it until the owner has tried it.
 
 - Browsing and installing other mods from the Mods tab
 - Gyro aiming, controller button remapping, the touchpad and the light bar. Darner and vodka have them, and both are GPL version 3
-- Multiplayer: the co-op of [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) (MIT; Darner's is a copy of it). Version 4.3.2 was
-  tried on Windows, unchanged: `dxgi.dll` from its `Menyoo-Online` zip, put in `mods\` as `Menyoo.asi`, is loaded by ViceHook next to
-  Kerosene and TrueKeys. Its menu, a session and its own pretend player work. Two PCs and Linux are not tried yet. To know:
-  - Its key is F7, like Kerosene's, and F8 is Kerosene's too. F12 is free. Set `open_key = 123` in `mods\menyooStuff\menyooConfig.ini`
-    while the game is closed. `menuPosX` moves its menu, which otherwise lies under Kerosene's
-  - Opening its Online page makes Windows Firewall ask about `cnf.exe`. Only the player may answer that
 - No Mac version is planned

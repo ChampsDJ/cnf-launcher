@@ -31,7 +31,7 @@ on a temporary folder, with a stand-in for CNF, and checks that:
 - fast clicks, undo, damaged files and saves in two places lose nothing
 - nothing is cut off at any window size, in all three themes
 - an update replaces the launcher, and a wrong download is refused
-- keys can be changed, and Kerosene can be installed, updated and removed
+- keys can be changed, and Kerosene and Menyoo can be installed, updated and removed, Menyoo only with Kerosene
 - release notes are shown as text only
 - a backup comes back whole, and what was there before is kept
 - Play, backups and the "already running" checks work, and animation stops during the game
@@ -59,7 +59,7 @@ video library. Keyboard and Mouse, Mods and Screen are tried by hand in the real
 | `src-tauri/src/screens.rs` | The monitor the game opens on |
 | `src-tauri/src/shaders.rs` | Prepare Shaders and Clear Shader Cache |
 | `src-tauri/src/keys.rs`, `keyboard.rs` | The key list, and putting the add-on in place |
-| `src-tauri/src/mods.rs` | Kerosene and other mods |
+| `src-tauri/src/mods.rs`, `menyoo.rs` | Kerosene and other mods, and Menyoo |
 | `src-tauri/src/update.rs` | Updates and release notes |
 | `src-tauri/src/os/` | What Windows and Linux do differently |
 | `keyboard/addon/` | The add-on that runs inside CNF: TrueKeys, the start screen button, and loading mods |

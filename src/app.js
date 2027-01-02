@@ -208,6 +208,7 @@ async function rebind(key) {
   const taken = Object.keys(CATALOG).find((k) => CATALOG[k].t === 'key' && keyPart(k, get(k)) === named);
   if (taken) return toast(`${named} is CNF's own key: ${CATALOG[taken].label}.`);
   if (named === 'F7' && get('@mods') === 'on') return toast("F7 opens Kerosene's menu.");
+  if (named === 'F12' && get('@mods') === 'on' && (await call('mods_read')).menyoo.on) return toast("F12 opens Menyoo's menu.");
   await keysSet(row, label, key);
 }
 async function keysSet(row, label, key) {
@@ -265,43 +266,56 @@ function keysPage() {
   ];
 }
 
-// ---- mods: Kerosene, and what else is in the mods folder ----
-let mods = null, kerosene = null, busy = '';
+// ---- mods: Kerosene, Menyoo, which needs it, and what else is in the mods folder ----
+let mods = null, kerosene = null, menyoo = null, busy = '', whose = '';
 async function modsRead() {
   mods = await call('mods_read'); draw();
   // (Once, and only as the launcher's own updates are.)
-  if (mods.installed && mods.version && !kerosene && get('@check_updates') === 'on') { kerosene = await call('mods_newest').catch(() => null); draw(); }
+  if (get('@check_updates') !== 'on') return;
+  if (mods.installed && mods.version && !kerosene) { kerosene = await call('mods_newest', { menyoo: false }).catch(() => null); draw(); }
+  if (mods.menyoo.version && !menyoo) { menyoo = await call('mods_newest', { menyoo: true }).catch(() => null); draw(); }
 }
 // (`go` is given time, and what it says while it works is on the button.)
-async function modsDo(says, go) {
-  busy = says; draw();
+async function modsDo(name, says, go) {
+  whose = name; busy = says; draw();
   try { await writing; await go(); } catch (e) { toast(e); }
-  busy = ''; await modsRead().catch(toast);
+  busy = whose = ''; await modsRead().catch(toast);
 }
-async function keroseneInstall() {
-  const first = !mods.installed;
-  if (!(await ask(`${first ? 'Install Kerosene' : 'Put the newest Kerosene in place'}?\n\nIt is downloaded from its page on GitHub, and your saves are backed up first.${first ? '' : ' Your Kerosene settings stay.'}\n\nWhile you play, Kerosene asks GitHub and its own website for updates and a list of known bad files. You can turn that off in its menu, in Settings, Advanced.`))) return;
-  await modsDo(first ? 'Installing…' : 'Updating…', async () => {
-    await call('mods_install'); kerosene = null;
+const MODS = {
+  Kerosene: { menyoo: false, key: 'F7', text: 'A menu for story mode: vehicles, weapons, teleport, weather, outfits and more. Free, by ACDevkit.', pad: 'RB and D-Pad Left',
+    ask: 'While you play, Kerosene asks GitHub and its own website for updates and a list of known bad files. You can turn that off in its menu, in Settings, Advanced.' },
+  Menyoo: { menyoo: true, key: 'F12', text: 'Online co-op: each player needs their own PC and game. Free, by joeplenty.', pad: 'RB and D-Pad Down',
+    ask: 'It only works while Kerosene is installed and Load Mods is on.\n\nWhen you open its Online page, Windows asks whether CNF may use your network. Playing together needs that. Sessions with a code go through servers that are run for Menyoo, not by this launcher.' },
+};
+async function modInstall(name) {
+  const m = MODS[name], first = !(m.menyoo ? mods.menyoo : mods).installed;
+  if (!(await ask(`${first ? `Install ${name}` : `Put the newest ${name} in place`}?\n\nIt is downloaded from its page on GitHub, and your saves are backed up first.${first ? '' : ` Your ${name} settings stay.`}\n\n${m.ask}`))) return;
+  await modsDo(name, first ? 'Installing…' : 'Updating…', async () => {
+    await call('mods_install', { menyoo: m.menyoo }); if (m.menyoo) menyoo = null; else kerosene = null;
     if (first) { save({ '@mods': 'on' }, false); await writing; }
-    toast(first ? 'Kerosene is installed. F7 opens its menu in the game.' : 'Kerosene is up to date.', true);
+    toast(first ? `${name} is installed. ${m.key} opens its menu in the game.` : `${name} is up to date.`, true);
   });
 }
-async function keroseneRemove() {
-  if (!(await ask('Remove Kerosene?\n\nIts settings and your other mods stay in the mods folder.'))) return;
-  await modsDo('Removing…', async () => { await call('mods_remove'); toast('Kerosene is removed.', true); });
+async function modRemove(name) {
+  const m = MODS[name];
+  if (!(await ask(`Remove ${name}?\n\nIts settings and your other mods stay in the mods folder.${!m.menyoo && mods.menyoo.on ? ' Menyoo needs Kerosene, so it is turned off.' : ''}`))) return;
+  await modsDo(name, 'Removing…', async () => { await call('mods_remove', { menyoo: m.menyoo }); toast(`${name} is removed.`, true); });
 }
 function modsPage() {
   if (!mods) return [];
   const line = (name, text, ...end) => el('div', { className: 'row' }, el('div', { className: 'name' }, el('span', { textContent: name }), text ? el('small', { textContent: text }) : null), el('div', { className: 'buttons' }, ...end));
-  const b = (name, go) => el('button', { className: 'quiet', textContent: name, disabled: !!busy, onclick: async () => { try { await go(); } catch (e) { toast(e); } } });
+  const b = (name, go, of = '', off = false) => { const e = el('button', { className: 'quiet', textContent: name, disabled: !!busy || off, onclick: async () => { try { await go(); } catch (e) { toast(e); } } }); return of ? aria(e, { 'aria-label': `${name} ${of}` }) : e; };
   const group = (name, ...rows) => el('section', { className: 'group' }, el('h3', { textContent: name }), el('div', { className: 'rows' }, ...rows));
-  const old = kerosene && mods.version && kerosene !== mods.version;
-  const at = !mods.installed ? 'A menu for story mode: vehicles, weapons, teleport, weather, outfits and more. Free, by ACDevkit.'
-    : `${mods.version ? `Version ${mods.version}. ` : ''}${old ? `Version ${kerosene} is ready. ` : ''}F7 opens its menu in the game, or RB and D-Pad Left on a controller.`;
-  const flip = ([name, on]) => aria(el('button', { className: 'sw', disabled: !!busy, onclick: () => modsDo(' ', () => call('mods_switch', { name, on: !on })) }), { role: 'switch', 'aria-label': name, 'aria-checked': on });
+  const flip = ([name, on], off = false) => aria(el('button', { className: 'sw', disabled: !!busy || off, onclick: () => modsDo(name, ' ', () => call('mods_switch', { name, on: !on })) }), { role: 'switch', 'aria-label': name, 'aria-checked': on });
+  const mod = (name, is, newest) => {
+    const m = MODS[name], old = newest && is.version && newest !== is.version, lacks = m.menyoo && !mods.installed;
+    const needs = !m.menyoo ? '' : lacks ? ' Needs Kerosene. Install that first.' : get('@mods') !== 'on' ? ' Needs Kerosene and Load Mods, which is off.' : ' Needs Kerosene.';
+    const at = is.installed ? `${is.version ? `Version ${is.version}. ` : ''}${old ? `Version ${newest} is ready. ` : ''}${m.key} opens its menu in the game, or ${m.pad} on a controller.` : m.text;
+    const does = busy.trim() && whose === name ? [b(busy, () => {})] : is.installed ? [b(old ? 'Update' : 'Reinstall', () => modInstall(name), name, lacks), b('Remove', () => modRemove(name), name)] : [b('Install', () => modInstall(name), name, lacks)];
+    return group(name, line(name, at + needs, ...does, b('Website', () => call('open', { what: name.toLowerCase() }), name), ...(m.menyoo && is.installed ? [flip([name, is.on], lacks)] : [])));
+  };
   return [
-    group('Kerosene', line('Kerosene', at, ...(busy.trim() ? [b(busy, () => {})] : mods.installed ? [b(old ? 'Update' : 'Reinstall', keroseneInstall), b('Remove', keroseneRemove)] : [b('Install', keroseneInstall)]), b('Website', () => call('open', { what: 'kerosene' })))),
+    mod('Kerosene', mods, kerosene), mod('Menyoo', mods.menyoo, menyoo),
     group('Other Mods', ...mods.others.map((m) => line(m[0], '', flip(m))),
       line('Mods Folder', mods.hook ? 'Put .asi mods here. They load with Kerosene.' : 'Install Kerosene first. It brings what loads .asi mods.', b('Open Folder', () => call('open', { what: 'mods' })))),
   ];
@@ -392,7 +406,7 @@ function draw(way = 0) {
     groups = groups.sort((a, b) => a[0] - b[0]).map(([, g, ks]) => [g, ks]);
   } else if (p) { groups = p[2]; mine = mineOf(page); }
   // The rows are made anew only when other ones are to be shown.
-  const game = page === 'game' && !q && !only, keyed = page === 'controls' && !q && !only, modded = page === 'mods' && !q && !only, want = JSON.stringify([keyed ? bound : modded ? [mods, kerosene, busy] : game ? [info.game, info.root, info.stutter, info.players, info.played, sizes, newer] : 0, groups, !!q]);
+  const game = page === 'game' && !q && !only, keyed = page === 'controls' && !q && !only, modded = page === 'mods' && !q && !only, want = JSON.stringify([keyed ? bound : modded ? [mods, kerosene, menyoo, busy, whose, get('@mods')] : game ? [info.game, info.root, info.stutter, info.players, info.played, sizes, newer] : 0, groups, !!q]);
   if (want !== there) {
     const top = list.scrollTop, held = list.contains(document.activeElement) ? document.activeElement.closest('.row')?.dataset.key : null, label = list.contains(document.activeElement) ? document.activeElement.ariaLabel?.split(':')[0] : null;
     // (A key that waits for its new one goes on waiting if its list is only made anew.)
